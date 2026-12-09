@@ -17,11 +17,11 @@ export default function Applications() {
   return (
     <>
       <PageHeader title="Applications" sub="New online applications and signed reloans waiting for release" />
-      <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-ink-faint">To review & release ({toRelease.length})</h2>
+      <h2 className="mb-2 text-sm font-semibold text-ink-faint">To review & release ({toRelease.length})</h2>
       <div className="space-y-4">
         {toRelease.length ? toRelease.map((l) => <ReleaseCard key={l.id} loan={l} />) : <Card><Empty>No applications waiting</Empty></Card>}
       </div>
-      <h2 className="mb-2 mt-8 text-sm font-bold uppercase tracking-wider text-ink-faint">Waiting for client signature ({waiting.length})</h2>
+      <h2 className="mb-2 mt-8 text-sm font-semibold text-ink-faint">Waiting for client signature ({waiting.length})</h2>
       <div className="space-y-4">
         {waiting.length ? waiting.map((l) => <WaitingCard key={l.id} loan={l} />) : <Card><Empty>No links waiting</Empty></Card>}
       </div>
@@ -66,7 +66,7 @@ function ReleaseCard({ loan }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Link to={`/admin/clients/${c.id}`} className="text-lg font-bold hover:underline">{c.full_name}</Link>
+            <Link to={`/admin/clients/${c.id}`} className="text-lg font-semibold hover:underline">{c.full_name}</Link>
             {isNew ? <Badge status="pending">New client</Badge> : <Badge status="approved">Returning</Badge>}
           </div>
           <div className="text-xs text-ink-faint">#{loan.loan_no} · {loan.source === 'online' ? 'Applied online' : 'Reloan'} · signed {loan.signed_at ? fmtDate(loan.signed_at.slice(0, 10)) : '—'}</div>
@@ -99,7 +99,7 @@ function ReleaseCard({ loan }) {
       {loan.payout_method && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-moss/30 bg-moss-light/50 px-3 py-2.5">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-moss">Send loan to</div>
+            <div className="text-xs font-semibold text-moss">Send loan to</div>
             <div className="font-semibold num">{payoutLabel(loan)}</div>
           </div>
           <Button size="sm" variant="secondary" onClick={async () => { await navigator.clipboard.writeText(loan.payout_account || '').catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
@@ -162,7 +162,7 @@ function WaitingCard({ loan }) {
     <Card className="p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link to={`/admin/loans/${loan.id}`} className="font-bold hover:underline">{loan.client.full_name}</Link>
+          <Link to={`/admin/loans/${loan.id}`} className="font-semibold hover:underline">{loan.client.full_name}</Link>
           <div className="text-xs text-ink-faint">{peso(loan.principal)} · {SCHEDULES[loan.schedule].label} · release {fmtDate(loan.release_date)}</div>
         </div>
         {expired && <Badge status="overdue">Link expired</Badge>}

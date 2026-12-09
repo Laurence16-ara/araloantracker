@@ -17,7 +17,7 @@ export default function LoanDetail() {
   const [editPay, setEditPay] = useState(null)
   const [edit, setEdit] = useState(false)
   const [contract, setContract] = useState(false)
-  if (!loan) return <Empty>Loan not found. <Link className="underline" to="/admin/records">Back to records</Link></Empty>
+  if (!loan) return <Empty>Loan not found. <Link className="underline" to="/admin/records">Back to loans</Link></Empty>
   const s = loan.state
   const c = loan.client
 
@@ -51,7 +51,7 @@ export default function LoanDetail() {
           <div className="text-sm text-ink-soft">Loan #{loan.loan_no} · {SCHEDULES[loan.schedule].label} · {Number(loan.interest_rate)}% interest</div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {loan.status === 'active' && <Button onClick={() => setPay(true)}>+ Add payment</Button>}
+          {loan.status === 'active' && <Button onClick={() => setPay(true)}>Add payment</Button>}
           {loan.signature && <Button variant="secondary" onClick={() => setContract(true)}>Contract</Button>}
           {loan.signature && <CopyContractImageButton loan={loan} client={c} settings={settings} size="md" />}
           {loan.release_date && <CopyKycSummaryButton client={c} summary={loanSummaryText(loan, settings?.penalty_rate ?? 3)} />}
@@ -70,7 +70,7 @@ export default function LoanDetail() {
         <Box label="Loan" value={peso(loan.principal)} sub={`released ${fmtDate(loan.release_date)}`} />
         <Box label="Interest" value={peso(loan.interest)} sub={`total ${peso(s.total)}`} />
         <Box label="Paid" value={peso(s.paid)} sub={`${loan.payments.length} payment${loan.payments.length === 1 ? '' : 's'}`} />
-        <Box label="Balance" value={peso(s.balance)} sub={s.dueDate ? `due ${fmtDate(s.dueDate)}` : ''} tone={s.isOverdue ? 'text-rust' : 'text-moss'} />
+        <Box label="Balance" value={peso(s.balance)} sub={s.dueDate ? `due ${fmtDate(s.dueDate)}` : ''} tone={s.isOverdue ? 'text-rust' : ''} />
       </div>
 
       {s.penaltyPaid > 0 && (
@@ -103,7 +103,7 @@ export default function LoanDetail() {
         <Card>
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <h2 className="font-semibold">Payments received</h2>
-            {loan.status === 'active' && <Button size="sm" onClick={() => setPay(true)}>+ Add payment</Button>}
+            {loan.status === 'active' && <Button size="sm" onClick={() => setPay(true)}>Add payment</Button>}
           </div>
           {loan.payments.length ? (
             <div className="overflow-x-auto"><table className="tbl w-full">
@@ -144,7 +144,7 @@ export default function LoanDetail() {
 function Box({ label, value, sub, tone = '' }) {
   return (
     <Card className="p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{label}</div>
+      <div className="text-[13px] font-medium text-ink-soft">{label}</div>
       <div className={`mt-0.5 font-serif text-xl font-semibold num ${tone}`}>{value}</div>
       {sub && <div className="text-xs text-ink-faint">{sub}</div>}
     </Card>

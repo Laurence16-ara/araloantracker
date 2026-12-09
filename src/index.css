@@ -11,11 +11,11 @@
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-faint
+    @apply w-full rounded-[10px] border border-line bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-faint
       focus:border-moss focus:outline-none focus:ring-2 focus:ring-moss/20 disabled:bg-paper;
   }
-  .label { @apply mb-1 block text-[13px] font-semibold text-ink-soft; }
-  .tbl th { @apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-faint whitespace-nowrap; }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-ink-soft; }
+  .tbl th { @apply px-3 py-2 text-left text-xs font-medium text-ink-faint whitespace-nowrap; }
   .tbl td { @apply px-3 py-2.5 border-t border-line text-sm whitespace-nowrap; }
   .tbl tr.click:hover td { @apply bg-paper cursor-pointer; }
 }

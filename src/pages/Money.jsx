@@ -89,7 +89,7 @@ function MoneyApp({ email }) {
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber font-serif text-base font-semibold text-paper">₱</div>
             <div className="leading-tight">
-              <div className="text-sm font-bold">Ara Money</div>
+              <div className="text-sm font-semibold">Ara Money</div>
               <div className="text-[11px] text-ink-faint">Income & expenses</div>
             </div>
           </div>
@@ -162,7 +162,7 @@ function Summary({ entries }) {
 function Tile({ label, value, sub, tone }) {
   return (
     <Card className="p-3 sm:p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{label}</div>
+      <div className="text-[13px] font-medium text-ink-soft">{label}</div>
       <div className={cx('mt-0.5 font-serif text-lg font-semibold num sm:text-2xl', tone)}>{value}</div>
       {sub && <div className="truncate text-[11px] text-ink-faint">{sub}</div>}
     </Card>

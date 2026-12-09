@@ -8,10 +8,10 @@ export function Button({ variant = 'primary', size = 'md', className, loading, c
     ghost: 'text-ink-soft hover:bg-line/50',
     danger: 'bg-card text-rust border border-rust/30 hover:bg-rust-light',
   }[variant]
-  const s = { sm: 'px-3 py-1.5 text-[13px]', md: 'px-4 py-2.5 text-sm', lg: 'px-5 py-3 text-[15px]' }[size]
+  const s = { sm: 'h-8 px-3 text-[13px]', md: 'h-10 px-4 text-sm', lg: 'h-12 px-5 text-[15px]' }[size]
   return (
     <button
-      className={cx('inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition disabled:opacity-50 disabled:pointer-events-none', v, s, className)}
+      className={cx('inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moss/30 disabled:opacity-50 disabled:pointer-events-none', v, s, className)}
       disabled={loading || p.disabled}
       {...p}
     >
@@ -26,7 +26,7 @@ export function Spinner({ className = 'h-5 w-5' }) {
 }
 
 export function Card({ className, children, ...p }) {
-  return <div className={cx('rounded-xl border border-line bg-card shadow-card', className)} {...p}>{children}</div>
+  return <div className={cx('rounded-2xl border border-line bg-card', className)} {...p}>{children}</div>
 }
 
 export function Field({ label, hint, error, children, className }) {
@@ -58,7 +58,7 @@ const BADGE = {
 }
 export function Badge({ status, children }) {
   const [label, cls] = BADGE[status] || [status, 'bg-line text-ink-soft']
-  return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', cls)}>{children || label}</span>
+  return <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-medium whitespace-nowrap', cls)}>{children || label}</span>
 }
 
 export function Stat({ label, value, sub, tone }) {
@@ -101,12 +101,19 @@ export function Modal({ open, onClose, title, children, wide }) {
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-serif text-xl font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-faint hover:bg-paper" aria-label="Close">✕</button>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-faint hover:bg-paper" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         {children}
       </div>
     </div>
   )
+}
+
+// Round initials badge for a person. tone: 'moss' (default) or 'rust'.
+export function Avatar({ name = '', size = 36, tone = 'moss' }) {
+  const initials = name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).filter((ch) => /[A-Za-z]/.test(ch)).slice(0, 2).join('').toUpperCase() || '?'
+  const c = tone === 'rust' ? 'bg-rust-light text-rust' : 'bg-moss-light text-moss'
+  return <span aria-hidden="true" className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-semibold', c)} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>{initials}</span>
 }
 
 export function Empty({ children }) {

@@ -9,6 +9,7 @@ import { IdCardArt, SelfieArt } from '../components/IdIllustrations.jsx'
 import SignaturePad from '../components/SignaturePad.jsx'
 import ContractView from '../components/ContractView.jsx'
 import { buildContractText } from '../lib/contract.js'
+import { Camera, Check } from 'lucide-react'
 
 const ID_TYPES = [
   'PhilSys National ID', "Driver's License", 'UMID', 'SSS ID', 'Passport', 'PRC ID',
@@ -173,13 +174,13 @@ export default function Apply() {
     return (
       <PublicShell lender={settings.lender_name}>
         <Card className="p-6 text-center sm:p-10">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-moss-light text-2xl text-moss">✓</div>
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-moss-light text-moss"><Check size={28} strokeWidth={2} /></div>
           <h1 className="font-serif text-2xl font-semibold">Application sent</h1>
           <p className="mt-2 text-ink-soft">
-            Thank you, {f.full_name.split(' ')[0]}! We'll review your application, prepare the final payment schedule and release date, then send you a contract link to read and sign before release.
+            Thank you, {f.full_name.split(' ')[0]}. We'll review your application, prepare the final payment schedule and release date, then send you a contract link to read and sign before release.
           </p>
           <div className="mt-5 inline-block rounded-lg bg-paper px-4 py-2 text-sm">
-            Reference no. <span className="font-bold num">#{done.loan_no}</span>
+            Reference no. <span className="font-semibold num">#{done.loan_no}</span>
           </div>
         </Card>
       </PublicShell>
@@ -188,48 +189,50 @@ export default function Apply() {
   const total = round2(loan.principal + loan.interest)
   return (
     <PublicShell lender={settings.lender_name}>
-      <h1 className="font-serif text-[28px] font-semibold leading-tight">Loan application</h1>
-      <p className="mt-1 text-sm text-ink-soft">For new clients. Takes about 5 minutes. Have your valid ID ready.</p>
-
-      <div className="my-5">
-        <div className="flex gap-1.5">
-          {STEPS.map((x, i) => <div key={x} className={cx('h-1.5 flex-1 rounded-full', i <= step ? 'bg-moss' : 'bg-line')} />)}
+      <div className="mb-6">
+        <div className="mb-2 flex items-baseline justify-between text-[13px]">
+          <span className="font-medium text-ink">{STEPS[step]}</span>
+          <span className="text-ink-soft">Step {step + 1} of {STEPS.length}</span>
         </div>
-        <div className="mt-2 text-xs font-semibold text-ink-faint">Step {step + 1} of {STEPS.length}</div>
+        <div className="flex gap-1">
+          {STEPS.map((x, i) => <div key={x} className={cx('h-1 flex-1 rounded-full transition-colors', i <= step ? 'bg-moss' : 'bg-line')} />)}
+        </div>
+        {step === 0 && <p className="mt-3 text-[13px] text-ink-soft">For new clients. Takes about 5 minutes, so have your valid ID ready.</p>}
       </div>
 
       {step === 0 && (
-        <Card className="space-y-5 p-5">
-          <StepTitle>How much do you want to borrow?</StepTitle>
-          <Field error={errors.principal}>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-ink-soft">₱</span>
-              <input className="input !py-3.5 pl-9 !text-2xl font-semibold num" inputMode="numeric" value={f.principal}
-                onChange={(e) => setF((s) => ({ ...s, principal: e.target.value.replace(/\D/g, '') }))} placeholder="0" />
-            </div>
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            {[2000, 5000, 10000, 20000, 30000].filter((v) => v >= settings.min_amount && v <= settings.max_amount).map((v) => (
+        <div className="space-y-6">
+          <StepTitle sub={`Loans run for one month. ${settings.lender_name || 'We'} set${settings.lender_name ? 's' : ''} the payment dates with you after reviewing your application.`}>How much do you need?</StepTitle>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[2000, 5000, 10000, 20000].filter((v) => v >= settings.min_amount && v <= settings.max_amount).map((v) => (
               <button key={v} type="button" onClick={() => setF((s) => ({ ...s, principal: String(v) }))}
-                className={cx('rounded-full border px-3.5 py-1.5 text-sm font-semibold', amount === v ? 'border-moss bg-moss-light text-moss' : 'border-line text-ink-soft')}>
+                className={cx('h-14 rounded-xl text-[17px] font-semibold transition-colors num', amount === v ? 'border-2 border-moss bg-moss-light text-moss' : 'border border-line bg-card text-ink hover:border-ink-faint')}>
                 {peso(v)}
               </button>
             ))}
           </div>
-          {amount > 0 && (
-            <div className="rounded-xl bg-paper p-4 text-sm">
-              <Row k="Loan amount" v={peso(loan.principal)} />
-              <Row k={`Interest (${loan.interest_rate}% for 1 month)`} v={peso(loan.interest)} />
-              <div className="my-2 border-t border-line" />
-              <Row k="Total to pay within 1 month" v={peso(total)} bold />
-              <p className="mt-2 text-xs text-ink-soft">The payment schedule will be set by the lender when your loan is approved.</p>
+          <Field label="Or type an amount" hint={`From ${peso(settings.min_amount)} to ${peso(settings.max_amount)}`} error={errors.principal}>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-ink-soft">₱</span>
+              <input className="input h-14 pl-9 !text-[17px] font-semibold num" inputMode="numeric" value={f.principal}
+                onChange={(e) => setF((s) => ({ ...s, principal: e.target.value.replace(/\D/g, '') }))} placeholder="0" />
             </div>
+          </Field>
+          {amount > 0 && (
+            <Card className="space-y-2 p-4 text-sm">
+              <Row k="You receive" v={peso(loan.principal)} />
+              <Row k={`Interest, ${loan.interest_rate}% for 1 month`} v={peso(loan.interest)} />
+              <div className="flex items-baseline justify-between border-t border-line pt-3">
+                <span className="font-semibold">You pay back</span>
+                <span className="font-serif text-2xl font-semibold num">{peso(total)}</span>
+              </div>
+            </Card>
           )}
-        </Card>
+        </div>
       )}
 
       {step === 1 && (
-        <Card className="space-y-5 p-5">
+        <div className="space-y-5">
           <StepTitle>Tell us about yourself</StepTitle>
           <Field label="Full name" hint="As shown on your valid ID" error={errors.full_name}>
             <input className="input !py-3" value={f.full_name} onChange={set('full_name')} autoComplete="name" placeholder="Juan Dela Cruz" />
@@ -240,11 +243,11 @@ export default function Apply() {
           <Field label="Complete address" error={errors.address}>
             <textarea className="input !py-3" rows={3} value={f.address} onChange={set('address')} placeholder="House no., street, barangay, city" />
           </Field>
-        </Card>
+        </div>
       )}
 
       {step === 2 && (
-        <Card className="space-y-5 p-5">
+        <div className="space-y-5">
           <StepTitle sub="Take a clear photo of the front of your ID, like this:">Upload your valid ID</StepTitle>
           <IdCardArt className="mx-auto w-full max-w-[260px]" />
           <Tips items={['All 4 corners visible', 'Clear and readable, no glare', 'Not expired']} />
@@ -254,11 +257,11 @@ export default function Apply() {
             </select>
           </Field>
           <PhotoInput file={idFile} onFile={setIdFile} error={errors.id} />
-        </Card>
+        </div>
       )}
 
       {step === 3 && (
-        <Card className="space-y-5 p-5">
+        <div className="space-y-5">
           <StepTitle sub="Hold your ID beside your face, like this:">Take a selfie with your ID</StepTitle>
           <SelfieArt className="mx-auto w-full max-w-[260px]" />
           <Tips items={['Hold your ID beside your face', 'Your whole face is visible', 'Same ID as the last step', 'Good lighting, no sunglasses']} />
@@ -276,17 +279,17 @@ export default function Apply() {
             </div>
           )}
           <p className="text-xs text-ink-faint">Your photos are stored privately and only seen by the lender for verification.</p>
-        </Card>
+        </div>
       )}
 
       {step === 4 && (
-        <Card className="space-y-5 p-5">
+        <div className="space-y-5">
           <StepTitle>Where should we send your loan?</StepTitle>
           <div className="grid grid-cols-2 gap-2">
             {PAYOUT_METHODS.map(([k, label]) => (
               <button key={k} type="button"
                 onClick={() => setF((x) => ({ ...x, payout_method: k, use_my_number: k === 'other' ? false : x.use_my_number }))}
-                className={cx('rounded-xl border-2 px-3 py-3 text-left text-sm font-semibold transition', f.payout_method === k ? 'border-moss bg-moss-light/50 text-moss' : 'border-line bg-white text-ink')}>
+                className={cx('h-14 rounded-xl px-4 text-left text-[15px] font-semibold transition-colors', f.payout_method === k ? 'border-2 border-moss bg-moss-light text-moss' : 'border border-line bg-card text-ink')}>
                 {label}
               </button>
             ))}
@@ -307,7 +310,7 @@ export default function Apply() {
                 placeholder={phoneWallet ? '09XXXXXXXXX' : 'Account number'} />
             </Field>
           )}
-        </Card>
+        </div>
       )}
 
       {step === LAST && (
@@ -336,14 +339,14 @@ export default function Apply() {
         </div>
       )}
 
-      <div className="mt-5 flex gap-3">
+      <div className="sticky bottom-0 -mx-4 mt-8 flex gap-3 border-t border-line bg-paper/95 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0">
         {step > 0 && (
-          <Button variant="secondary" size="lg" onClick={() => setStep((s) => s - 1)} disabled={submitting}>Back</Button>
+          <Button variant="secondary" size="lg" className="!h-14" onClick={() => setStep((s) => s - 1)} disabled={submitting}>Back</Button>
         )}
         {step < LAST ? (
-          <Button size="lg" className="flex-1" onClick={next}>Continue</Button>
+          <Button size="lg" className="!h-14 flex-1 !text-base" onClick={next}>Continue</Button>
         ) : (
-          <Button size="lg" className="flex-1" onClick={submit} loading={submitting}>Submit application</Button>
+          <Button size="lg" className="!h-14 flex-1 !text-base" onClick={submit} loading={submitting}>Submit application</Button>
         )}
       </div>
     </PublicShell>
@@ -352,7 +355,7 @@ export default function Apply() {
 
 function Row({ k, v, bold }) {
   return (
-    <div className={cx('flex justify-between py-0.5', bold && 'text-base font-bold')}>
+    <div className={cx('flex justify-between py-0.5', bold && 'text-base font-semibold')}>
       <span className={bold ? '' : 'text-ink-soft'}>{k}</span>
       <span className="num">{v}</span>
     </div>
@@ -362,8 +365,8 @@ function Row({ k, v, bold }) {
 function StepTitle({ children, sub }) {
   return (
     <div>
-      <h2 className="font-serif text-[22px] font-semibold leading-snug">{children}</h2>
-      {sub && <p className="mt-1 text-sm text-ink-soft">{sub}</p>}
+      <h1 className="font-serif text-[28px] font-semibold leading-tight">{children}</h1>
+      {sub && <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{sub}</p>}
     </div>
   )
 }
@@ -371,7 +374,7 @@ function StepTitle({ children, sub }) {
 function Tips({ items }) {
   return (
     <ul className="space-y-1 text-sm text-ink-soft">
-      {items.map((t) => <li key={t} className="flex items-center gap-2"><span className="text-moss">✓</span>{t}</li>)}
+      {items.map((t) => <li key={t} className="flex items-center gap-2"><Check size={16} strokeWidth={2} className="shrink-0 text-moss" />{t}</li>)}
     </ul>
   )
 }
@@ -386,10 +389,10 @@ function PhotoInput({ file, onFile, error }) {
   }, [file])
   return (
     <div>
-      <label className={cx('flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-white p-4 text-center', error ? 'border-rust/50' : 'border-moss/40')}>
+      <label className={cx('flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed bg-card p-5 text-center', error ? 'border-rust/50' : 'border-line')}>
         {preview && <img src={preview} alt="" className="max-h-56 rounded-lg object-contain" />}
-        <span className={cx('rounded-lg px-4 py-2.5 text-sm font-semibold', preview ? 'text-moss' : 'bg-moss text-white')}>
-          {file ? 'Change photo' : '📷  Take or upload photo'}
+        <span className={cx('inline-flex h-12 items-center gap-2 rounded-[10px] px-5 text-[15px] font-semibold', preview ? 'text-moss' : 'bg-moss text-white')}>
+          <Camera size={18} strokeWidth={1.8} />{file ? 'Change photo' : 'Take or upload photo'}
         </span>
         <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && onFile(e.target.files[0])} />
       </label>

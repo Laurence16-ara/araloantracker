@@ -2,29 +2,43 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase.js'
 import { useData } from '../../lib/data.jsx'
-import { peso } from '../../lib/loanMath.js'
-import { Badge, Button, Card, Empty, ErrorNote, Modal, Stat } from '../../components/ui.jsx'
-import { ClientModal, LoanTable, NewLoanModal, KycPhotos } from '../../components/admin.jsx'
+import { Check, ChevronLeft, Copy, MessageCircle, Pencil, RefreshCw, Undo2 } from 'lucide-react'
+import { peso, fmtDate, diffDays, loanSummaryText } from '../../lib/loanMath.js'
+import { quickPay, undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
+import { payoutLabel } from '../../lib/payout.js'
+import { cx } from '../../lib/utils.js'
+import { Avatar, Badge, Button, Card, Empty, ErrorNote, Modal } from '../../components/ui.jsx'
+import { ClientModal, NewLoanModal, KycPhotos, CopyKycSummaryButton } from '../../components/admin.jsx'
 
 export default function ClientDetail() {
   const { id } = useParams()
-  const { clientsById, clients, loansByClient, reload } = useData()
+  const { clientsById, clients, loansByClient, settings, reload } = useData()
   const nav = useNavigate()
   const c = clientsById[id]
   const [edit, setEdit] = useState(false)
   const [newLoan, setNewLoan] = useState(false)
   const [merge, setMerge] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [undo, setUndo] = useState(null)
+  const [flash, setFlash] = useState(null)
 
   const loans = useMemo(() => (loansByClient[id] || []).slice().sort((a, b) => (b.release_date || '9').localeCompare(a.release_date || '9')), [loansByClient, id])
   if (!c) return <Empty>Client not found. <Link className="underline" to="/admin/clients">Back</Link></Empty>
 
   const real = loans.filter((l) => ['active', 'paid'].includes(l.status))
   const active = real.filter((l) => l.status === 'active')
-  const tracked = real.filter((l) => l.source !== 'import' && l.status === 'paid')
+  const pending = loans.filter((l) => ['awaiting_signature', 'for_release'].includes(l.status))
+  const past = real.filter((l) => l.status === 'paid')
+  const tracked = past.filter((l) => l.source !== 'import')
   const onTime = tracked.filter((l) => l.state.installments.every((i) => i.status === 'paid')).length
   const referrer = c.referred_by && clientsById[c.referred_by]
   const referrals = clients.filter((x) => x.referred_by === c.id)
+  const current = active[0]
+  const next = current?.state.installments.find((i) => i.remaining > 0)
+  const firstDate = real.map((l) => l.release_date).filter(Boolean).sort()[0]
+  const blocked = c.status === 'blocked'
 
+  const say = (m) => { setFlash(m); setTimeout(() => setFlash(null), 2200) }
   const setStatus = async (status) => {
     await supabase.from('clients').update({ status }).eq('id', c.id)
     reload()
@@ -36,34 +50,90 @@ export default function ClientDetail() {
     await reload()
     nav('/admin/clients')
   }
+  async function pay() {
+    const amount = current.state.isOverdue ? current.state.overdueAmount : next.remaining
+    setBusy(true)
+    try { const pid = await quickPay(current, amount); setUndo({ pid, loanId: current.id, amount }); await reload() } catch (e) { alert(e.message) }
+    setBusy(false)
+  }
+  async function undoPay() {
+    setBusy(true)
+    try { await undoQuickPay(loans.find((l) => l.id === undo.loanId), undo.pid); setUndo(null); await reload() } catch (e) { alert(e.message) }
+    setBusy(false)
+  }
+  async function remind() {
+    await copyText(reminderText(current, current.state.installments.find((i) => i.status === 'overdue') || next))
+    say('Reminder copied')
+  }
+
+  const sub = [
+    real.length ? `${plural(real.length, 'loan')} since ${fmtDate(firstDate, { month: 'short', year: 'numeric' })}` : 'No loans yet',
+    tracked.length ? (onTime === tracked.length ? 'always on time' : `${onTime} of ${tracked.length} on time`) : null,
+  ].filter(Boolean).join(' · ')
 
   return (
     <>
-      <div className="mb-4 text-sm"><Link to="/admin/clients" className="font-semibold text-ink-soft hover:text-ink">← Clients</Link></div>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-serif text-[28px] font-semibold leading-tight">{c.full_name}</h1>
+      <Link to="/admin/clients" className="mb-4 inline-flex h-8 items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink"><ChevronLeft size={18} strokeWidth={1.8} />Clients</Link>
+
+      <div className="mb-5 flex items-center gap-4">
+        <Avatar name={c.full_name} size={56} tone={active.some((l) => l.state.isOverdue) ? 'rust' : 'moss'} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-[26px] font-semibold leading-tight">{c.full_name}</h1>
             {c.status !== 'approved' && <Badge status={c.status} />}
           </div>
-          {c.aliases && <div className="text-sm text-ink-faint">Also: {c.aliases}</div>}
+          <div className="mt-0.5 text-[13px] text-ink-soft">{sub}</div>
+          {c.aliases && <div className="text-xs text-ink-faint">Also: {c.aliases}</div>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setNewLoan(true)} disabled={c.status === 'blocked'}>+ New loan</Button>
-          <Button variant="secondary" onClick={() => setEdit(true)}>Edit</Button>
-        </div>
+        <Button variant="secondary" size="sm" onClick={() => setEdit(true)} aria-label="Edit client"><Pencil size={14} strokeWidth={1.8} /><span className="hidden sm:inline">Edit</span></Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Balance now" value={peso(active.reduce((s, l) => s + l.state.balance, 0))} sub={`${active.length} unpaid loan${active.length === 1 ? '' : 's'}`} tone={active.some((l) => l.state.isOverdue) ? 'rust' : undefined} />
-        <Stat label="Total borrowed" value={peso(real.reduce((s, l) => s + Number(l.principal), 0))} sub={`${real.length} loans`} />
-        <Stat label="Interest earned" value={peso(real.filter((l) => l.status === 'paid').reduce((s, l) => s + Number(l.interest), 0))} tone="moss" />
-        <Stat label="On-time rate" value={tracked.length ? `${Math.round((onTime / tracked.length) * 100)}%` : '—'} sub={tracked.length ? `${onTime} of ${tracked.length} loans` : 'tracked from now on'} />
-      </div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&>*]:min-w-0">
+        <div className="space-y-5">
+          <div className="grid grid-cols-4 gap-2">
+            {undo ? (
+              <Action onClick={undoPay} disabled={busy} primary icon={<Undo2 size={20} strokeWidth={1.8} />} label="Undo" />
+            ) : (
+              <Action onClick={pay} disabled={busy || !current || !next} primary icon={<Check size={20} strokeWidth={1.8} />} label="Paid" />
+            )}
+            <Action onClick={remind} disabled={!current || !next} icon={<MessageCircle size={20} strokeWidth={1.6} />} label={flash ? 'Copied' : 'Remind'} />
+            <Action onClick={() => setNewLoan(true)} disabled={blocked} icon={<RefreshCw size={20} strokeWidth={1.6} />} label="Reloan" />
+            {current ? (
+              <CopyKycSummaryButton client={c} summary={loanSummaryText(current, settings?.penalty_rate ?? 3)}
+                render={({ onClick, busy: b, msg }) => <Action onClick={onClick} disabled={b} icon={<Copy size={20} strokeWidth={1.6} />} label={msg || 'Summary'} />} />
+            ) : <Action disabled icon={<Copy size={20} strokeWidth={1.6} />} label="Summary" />}
+          </div>
+          {undo && <p className="-mt-2 text-center text-xs text-ink-faint">{peso(undo.amount)} recorded as paid today</p>}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_2fr] [&>*]:min-w-0">
+          {active.map((l) => <CurrentLoan key={l.id} loan={l} />)}
+
+          {pending.length > 0 && (
+            <Card className="divide-y divide-line overflow-hidden">
+              {pending.map((l) => (
+                <Link key={l.id} to={`/admin/loans/${l.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-paper">
+                  <span className="font-medium num">{peso(l.principal)} · loan #{l.loan_no}</span><Badge status={l.status} />
+                </Link>
+              ))}
+            </Card>
+          )}
+
+          <section>
+            <h2 className="mb-2 px-1 text-[15px] font-semibold">History</h2>
+            <Card className="divide-y divide-line overflow-hidden">
+              {past.length ? past.map((l) => <HistoryRow key={l.id} loan={l} />) : <Empty>No finished loans yet</Empty>}
+            </Card>
+          </section>
+
+          {real.length > 0 && (
+            <div className="flex flex-wrap justify-between gap-2 px-1 text-[13px] text-ink-soft">
+              <span>Borrowed <b className="font-semibold text-ink num">{peso(real.reduce((s, l) => s + Number(l.principal), 0))}</b></span>
+              <span>Interest earned <b className="font-semibold text-ink num">{peso(past.reduce((s, l) => s + Number(l.interest), 0))}</b></span>
+            </div>
+          )}
+        </div>
+
         <Card className="space-y-4 p-4">
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-3 text-sm">
             <Info k="Mobile" v={c.phone} />
             <Info k="Address" v={c.address} />
             <Info k="Facebook" v={c.facebook} />
@@ -71,18 +141,14 @@ export default function ClientDetail() {
             {referrals.length > 0 && <Info k="Referred" v={referrals.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link className="underline" to={`/admin/clients/${r.id}`}>{r.full_name}</Link></span>)} />}
             <Info k="Notes" v={c.notes} />
           </dl>
-          <div className="mx-auto max-w-[320px]"><div className="label">Selfie with ID and Valid ID {c.id_type && `· ${c.id_type}`}</div><KycPhotos client={c} /></div>
+          <div><div className="label">Selfie with ID and valid ID {c.id_type && `· ${c.id_type}`}</div><KycPhotos client={c} /></div>
           <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-            {c.status === 'blocked'
+            {blocked
               ? <Button size="sm" variant="secondary" onClick={() => setStatus('approved')}>Unblock</Button>
               : <Button size="sm" variant="danger" onClick={() => confirm(`Block ${c.full_name} from new loans?`) && setStatus('blocked')}>Block</Button>}
             <Button size="sm" variant="secondary" onClick={() => setMerge(true)}>Merge into…</Button>
             <Button size="sm" variant="ghost" onClick={remove}>Delete</Button>
           </div>
-        </Card>
-        <Card>
-          <h2 className="border-b border-line px-4 py-3 font-semibold">Loans</h2>
-          <LoanTable loans={loans} showClient={false} empty="No loans yet" />
         </Card>
       </div>
 
@@ -93,8 +159,77 @@ export default function ClientDetail() {
   )
 }
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+function Action({ onClick, disabled, icon, label, primary }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className={cx('flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors disabled:opacity-40',
+        primary ? 'bg-moss text-white hover:bg-moss-dark' : 'border border-line bg-card text-ink hover:bg-paper')}>
+      {icon}{label}
+    </button>
+  )
+}
+
+// The loan that is running now: balance, and one bar per payment.
+function CurrentLoan({ loan }) {
+  const { today } = useData()
+  const s = loan.state
+  const status = s.isOverdue ? ['Late', 'bg-rust-light text-rust'] : s.installments.some((i) => i.status === 'due_today') ? ['Due today', 'bg-amber-light text-amber'] : ['On track', 'bg-moss-light text-moss']
+  const firstOpen = s.installments.find((i) => i.remaining > 0)
+  return (
+    <Card className="space-y-4 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[13px] text-ink-soft">Loan #{loan.loan_no} · {scheduleName(loan)}</span>
+        <span className={cx('rounded-md px-2 py-0.5 text-xs font-semibold', status[1])}>{status[0]}</span>
+      </div>
+      <div>
+        <div className="text-[13px] text-ink-soft">Balance</div>
+        <div className="font-serif text-[32px] font-semibold leading-tight num">{peso(s.balance)} <span className="font-sans text-sm font-medium text-ink-faint">of {peso(s.total)}</span></div>
+      </div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${s.installments.length}, minmax(0, 1fr))` }}>
+        {s.installments.map((i) => {
+          const done = i.remaining <= 0
+          const isNext = i === firstOpen
+          const days = diffDays(i.due, today)
+          const bar = done ? 'bg-moss' : i.status === 'overdue' ? 'bg-rust' : isNext ? 'bg-amber' : 'bg-line'
+          const label = done ? 'Paid' : i.status === 'overdue' ? 'Late' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : peso(i.remaining)
+          const tone = done ? '' : i.status === 'overdue' ? 'text-rust' : isNext && days <= 1 ? 'text-amber' : ''
+          return (
+            <div key={i.n} className="min-w-0 space-y-1.5">
+              <div className={cx('h-1.5 rounded-full', bar)} />
+              <div className="text-[11px] text-ink-soft">{fmtDate(i.due, { month: 'short', day: 'numeric' })}</div>
+              <div className={cx('truncate text-xs font-semibold num', tone)}>{label}</div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px]">
+        <span className="text-ink-soft">{payoutLabel(loan) ? `Sent to ${payoutLabel(loan)}` : `Released ${fmtDate(loan.release_date)}`}</span>
+        <Link to={`/admin/loans/${loan.id}`} className="font-semibold text-moss">Open loan</Link>
+      </div>
+    </Card>
+  )
+}
+
+function HistoryRow({ loan }) {
+  const s = loan.state
+  const late = Math.max(0, ...s.installments.map((i) => i.daysLate || 0))
+  const note = loan.source === 'import' ? ['From old sheet', 'text-ink-faint'] : late > 0 ? [`${plural(late, 'day')} late`, 'text-ink-soft'] : ['Paid on time', 'text-moss']
+  return (
+    <Link to={`/admin/loans/${loan.id}`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-paper">
+      <div className="min-w-0">
+        <div className="text-sm font-medium num">{peso(loan.principal)} · {scheduleName(loan)}</div>
+        <div className="text-xs text-ink-faint">{fmtDate(loan.release_date, { month: 'short', day: 'numeric' })} – {fmtDate(loan.paid_at || s.dueDate, { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+      </div>
+      <span className={cx('shrink-0 text-xs font-semibold', note[1])}>{note[0]}</span>
+    </Link>
+  )
+}
+
 function Info({ k, v }) {
-  return <div><dt className="text-xs text-ink-faint">{k}</dt><dd className="font-medium">{v || '—'}</dd></div>
+  if (!v) return null
+  return <div><dt className="text-xs text-ink-faint">{k}</dt><dd className="mt-0.5 font-medium">{v}</dd></div>
 }
 
 // Move all loans of `source` into another client, keep the names as aliases, delete `source`.

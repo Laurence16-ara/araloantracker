@@ -137,7 +137,7 @@ export default function Reports() {
                   <td className="text-right num">{x.newC}</td>
                 </tr>
               ))}
-              <tr className="bg-paper font-bold">
+              <tr className="bg-paper font-semibold">
                 <td>Total</td><td className="text-right num">{totals.loans}</td><td className="text-right num">{peso(totals.lent)}</td>
                 <td className="text-right text-moss num">{peso(totals.booked)}</td><td className="text-right num">{peso(totals.collected)}</td>
                 <td className="text-right num">{peso(totals.penalties)}</td><td />

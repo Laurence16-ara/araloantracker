@@ -274,7 +274,7 @@ export function NewLoanModal({ open, onClose, clientId }) {
           </div>
           {principal > 0 && (
             <div className="rounded-lg bg-paper p-3 text-sm">
-              <div className="flex justify-between font-bold"><span>Total to collect</span><span className="num">{peso(total)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Total to collect</span><span className="num">{peso(total)}</span></div>
               {plan.map((p) => (
                 <div key={p.n} className="flex justify-between text-ink-soft"><span>{fmtDate(p.due, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span className="num">{peso(p.amount)}</span></div>
               ))}
@@ -357,7 +357,7 @@ export function PaymentModal({ open, onClose, loan, payment }) {
     <Modal open={open} onClose={onClose} title={payment ? 'Edit payment' : 'Add payment'}>
       <div className="space-y-3">
         <div className="rounded-lg bg-paper p-3 text-sm">
-          <div className="flex justify-between"><span className="text-ink-soft">Balance</span><span className="font-bold num">{peso(balance)}</span></div>
+          <div className="flex justify-between"><span className="text-ink-soft">Balance</span><span className="font-semibold num">{peso(balance)}</span></div>
           {!payment && loan.state.nextDue && <div className="flex justify-between"><span className="text-ink-soft">Next due {fmtDate(loan.state.nextDue.due)}</span><span className="num">{peso(loan.state.nextDue.remaining)}</span></div>}
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -563,7 +563,7 @@ async function copyPngPromise(blobPromise, fileName) {
 }
 
 // One button: selfie with ID, the ID, and the loan summary text in a single picture.
-export function CopyKycSummaryButton({ client, summary }) {
+export function CopyKycSummaryButton({ client, summary, render }) {
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
   async function copy() {
@@ -580,6 +580,8 @@ export function CopyKycSummaryButton({ client, summary }) {
     setBusy(false)
     if (m) { setMsg(m); setTimeout(() => setMsg(null), 2500) }
   }
+  // render lets a page draw its own button: render({ onClick, busy, msg })
+  if (render) return render({ onClick: copy, busy, msg })
   return <Button variant="secondary" onClick={copy} loading={busy}>{msg || 'Copy Selfie/ID/Summary'}</Button>
 }
 

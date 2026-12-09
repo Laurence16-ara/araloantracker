@@ -78,9 +78,9 @@ export default function Sign() {
 
       <Card className="my-4 p-4">
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div><div className="text-xs text-ink-faint">Loan</div><div className="font-bold num">{peso(req.principal)}</div></div>
-          <div><div className="text-xs text-ink-faint">Interest</div><div className="font-bold num">{peso(req.interest)}</div></div>
-          <div><div className="text-xs text-ink-faint">Total</div><div className="font-bold text-moss num">{peso(total)}</div></div>
+          <div><div className="text-xs text-ink-faint">Loan</div><div className="font-semibold num">{peso(req.principal)}</div></div>
+          <div><div className="text-xs text-ink-faint">Interest</div><div className="font-semibold num">{peso(req.interest)}</div></div>
+          <div><div className="text-xs text-ink-faint">Total</div><div className="font-semibold text-moss num">{peso(total)}</div></div>
         </div>
         <div className="mt-3 border-t border-line pt-3 text-sm">
           <div className="mb-1 font-semibold">{SCHEDULES[req.schedule].label} payments</div>

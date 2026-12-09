@@ -45,7 +45,7 @@ function ContractSheet({ loan, client, settings, sheetRef }) {
       />
       {showPlan && (
         <div className="mt-3 rounded-xl border border-line bg-white p-5 text-[14px]">
-          <div className="font-bold">Payment schedule ({SCHEDULES[loan.schedule]?.label}) · released {fmtDate(loan.release_date)}</div>
+          <div className="font-semibold">Payment schedule ({SCHEDULES[loan.schedule]?.label}) · released {fmtDate(loan.release_date)}</div>
           {plan.map((x) => (
             <div key={x.n} className="mt-1 flex justify-between border-b border-line py-1 last:border-0">
               <span>{fmtDate(x.due, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</span>

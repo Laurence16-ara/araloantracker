@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../../lib/data.jsx'
 import { peso, fmtDate } from '../../lib/loanMath.js'
-import { Badge, Button, Card, Empty, PageHeader, Segmented } from '../../components/ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, PageHeader, Segmented } from '../../components/ui.jsx'
+import { Plus } from 'lucide-react'
 import { ClientModal } from '../../components/admin.jsx'
 
 export default function Clients() {
@@ -33,14 +34,29 @@ export default function Clients() {
 
   return (
     <>
-      <PageHeader title="Clients" sub={`${clients.length} clients`} actions={<Button onClick={() => setAdd(true)}>+ Add client</Button>} />
+      <PageHeader title="Clients" sub={`${clients.length} clients`} actions={<Button onClick={() => setAdd(true)}><Plus size={16} strokeWidth={2} />Client</Button>} />
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-3">
-          <input className="input max-w-xs !py-1.5" placeholder="Search name, other names, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input sm:max-w-xs" placeholder="Search name, other names, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
           <Segmented value={filter} onChange={setFilter} options={[['all', 'All'], ['unpaid', 'Has balance'], ['overdue', 'Overdue'], ['blocked', 'Blocked']]} />
         </div>
-        {shown.length ? (
-          <div className="overflow-x-auto">
+        {shown.length ? (<>
+          {/* Phone: one row per person */}
+          <ul className="divide-y divide-line sm:hidden">
+            {shown.map(({ c, count, balance, overdue, last }) => (
+              <li key={c.id}>
+                <button onClick={() => nav(`/admin/clients/${c.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-paper">
+                  <Avatar name={c.full_name} tone={overdue ? 'rust' : 'moss'} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{c.full_name}</span>{c.status !== 'approved' && <Badge status={c.status} />}</span>
+                    <span className="block truncate text-xs text-ink-faint">{count ? `${count} loan${count === 1 ? '' : 's'}${last ? ` · last ${fmtDate(last, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}` : 'No loans yet'}</span>
+                  </span>
+                  {balance > 0 && <span className={`text-sm font-semibold num ${overdue ? 'text-rust' : ''}`}>{peso(balance)}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="tbl w-full">
               <thead><tr><th>Name</th><th>Mobile</th><th className="!text-right">Loans</th><th className="!text-right">Borrowed</th><th className="!text-right">Balance</th><th>Last loan</th></tr></thead>
               <tbody>
@@ -61,7 +77,7 @@ export default function Clients() {
               </tbody>
             </table>
           </div>
-        ) : <Empty>No clients found</Empty>}
+        </>) : <Empty>No clients found</Empty>}
       </Card>
       <ClientModal open={add} onClose={(id) => { setAdd(false); if (id) nav(`/admin/clients/${id}`) }} />
     </>

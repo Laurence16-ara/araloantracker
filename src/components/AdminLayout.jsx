@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase.js'
 import { DataProvider, useData } from '../lib/data.jsx'
 import { Button, Card, ErrorNote, Field, Spinner } from './ui.jsx'
 import { cx } from '../lib/utils.js'
-import { ArrowUpRight, FileSignature, LayoutDashboard, ListOrdered, BarChart3, Settings as SettingsIcon, Users, Wallet } from 'lucide-react'
+import { ArrowUpRight, CalendarCheck, FileSignature, ListOrdered, BarChart3, Settings as SettingsIcon, Users, Wallet } from 'lucide-react'
 
 export default function AdminLayout() {
   return (
@@ -55,10 +55,10 @@ export function AdminGate({ children }) {
 }
 
 const NAV = [
-  ['/admin', 'Dashboard', LayoutDashboard, true],
+  ['/admin', 'Today', CalendarCheck, true],
   ['/admin/applications', 'Applications', FileSignature],
-  ['/admin/records', 'Records', ListOrdered],
   ['/admin/clients', 'Clients', Users],
+  ['/admin/records', 'Loans', ListOrdered],
   ['/admin/reports', 'Reports', BarChart3],
   ['/admin/settings', 'Settings', SettingsIcon],
 ]
@@ -122,13 +122,13 @@ function Shell({ email }) {
       </main>
 
       {/* Bottom nav (mobile) */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.slice(0, 5).map(([to, label, Icon, end]) => (
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        {NAV.filter(([to]) => !to.endsWith('applications') && !to.endsWith('settings')).map(([to, label, Icon, end]) => (
           <NavLink key={to} to={to} end={end}
             className={({ isActive }) => cx('relative flex flex-col items-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-moss' : 'text-ink-faint')}>
             <Icon size={20} strokeWidth={1.5} />
             {label}
-            {to.endsWith('applications') && (newApps > 0 || pendingApps > 0) && <span className={cx('absolute right-[22%] top-1 min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-semibold text-white', newApps > 0 ? 'bg-rust' : 'bg-amber')}>{newApps || pendingApps}</span>}
+            {to === '/admin' && (newApps > 0 || pendingApps > 0) && <span className={cx('absolute right-[26%] top-1 min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-semibold text-white', newApps > 0 ? 'bg-rust' : 'bg-amber')}>{newApps || pendingApps}</span>}
           </NavLink>
         ))}
       </nav>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useData } from '../../lib/data.jsx'
 import { peso, monthKey, monthLabel, COUNTS_AS_LENT } from '../../lib/loanMath.js'
 import { exportMonth, exportBackup } from '../../lib/exports.js'
@@ -30,18 +30,20 @@ export default function Records() {
   const sum = (arr, f) => arr.reduce((s, l) => s + f(l), 0)
   return (
     <>
-      <PageHeader title="Records" sub="Like your Google Sheet: one tab per month"
+      <PageHeader title="Loans" sub="One tab per month, like the old sheet"
         actions={<>
           <Button variant="secondary" size="sm" onClick={() => exportMonth(monthLabel(month), shown)}>Download this month</Button>
           <Button variant="secondary" size="sm" onClick={() => exportBackup(data)}>Download all</Button>
         </>} />
 
+      <AppsLink loans={loans} />
+
       <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex gap-1.5">
           {months.map((m) => (
             <button key={m} onClick={() => setParams({ m })}
-              className={cx('whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold', m === month ? 'bg-ink text-paper' : 'bg-card text-ink-soft border border-line hover:text-ink')}>
-              {monthLabel(m).toUpperCase()}
+              className={cx('h-9 whitespace-nowrap rounded-[10px] px-3 text-[13px] font-medium transition-colors', m === month ? 'bg-ink text-paper' : 'border border-line bg-card text-ink-soft hover:text-ink')}>
+              {monthLabel(m)}
             </button>
           ))}
         </div>
@@ -49,7 +51,7 @@ export default function Records() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Box label="Total lent" value={peso(sum(inMonth, (l) => Number(l.principal)))} />
-        <Box label="Interest" value={peso(sum(inMonth, (l) => Number(l.interest)))} tone="text-moss" />
+        <Box label="Interest" value={peso(sum(inMonth, (l) => Number(l.interest)))} />
         <Box label="Loans" value={`${inMonth.length}  ·  ${inMonth.filter((l) => l.status === 'paid').length} paid`} />
         <Box label="Still unpaid" value={peso(sum(inMonth, (l) => (l.status === 'active' ? l.state.balance : 0)))} tone={inMonth.some((l) => l.state.isOverdue) ? 'text-rust' : ''} />
       </div>
@@ -65,11 +67,22 @@ export default function Records() {
   )
 }
 
+// Applications live under Loans on the phone, where the bottom bar has no tab for them.
+function AppsLink({ loans }) {
+  const n = loans.filter((l) => ['for_release', 'awaiting_signature'].includes(l.status)).length
+  return (
+    <Link to="/admin/applications" className="mb-4 flex items-center justify-between rounded-2xl border border-line bg-card px-4 py-3 text-sm transition-colors hover:bg-paper lg:hidden">
+      <span className="font-medium">Applications</span>
+      <span className="text-ink-soft">{n ? `${n} in progress` : 'None in progress'} ›</span>
+    </Link>
+  )
+}
+
 function Box({ label, value, tone = '' }) {
   return (
-    <div className="rounded-xl border border-line bg-card px-4 py-3">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{label}</div>
-      <div className={cx('mt-0.5 text-lg font-bold num', tone)}>{value}</div>
+    <div className="rounded-2xl border border-line bg-card px-4 py-3">
+      <div className="text-[13px] font-medium text-ink-soft">{label}</div>
+      <div className={cx('mt-0.5 text-lg font-semibold num', tone)}>{value}</div>
     </div>
   )
 }
