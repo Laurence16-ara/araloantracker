@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase.js'
 import { useData } from '../../lib/data.jsx'
 import { exportBackup } from '../../lib/exports.js'
 import { DEFAULT_TEMPLATE, buildContractText } from '../../lib/contract.js'
-import { Button, Card, ErrorNote, Field, Modal, PageHeader } from '../../components/ui.jsx'
+import { Button, Card, ErrorNote, Field, Modal, PageHeader, notify } from '../../components/ui.jsx'
 import ContractView from '../../components/ContractView.jsx'
 import SignaturePad from '../../components/SignaturePad.jsx'
 
@@ -74,11 +74,8 @@ export default function Settings() {
               {copied ? 'Copied ✓' : 'Copy link'}
             </Button>
           </Card>
-          <Card className="space-y-3 p-5">
-            <h2 className="font-semibold">Backup</h2>
-            <p className="text-sm text-ink-soft">Downloads all loans, payments and clients as one Excel file. Do this once a week and keep it in Google Drive.</p>
-            <Button size="sm" onClick={() => exportBackup(data)}>Download backup (Excel)</Button>
-          </Card>
+          <Backups data={data} />
+          <PhotoCleanup />
         </div>
 
         <Card className="space-y-3 p-5 lg:col-span-2">
@@ -150,6 +147,89 @@ function LenderSignature({ current, name, onSaved }) {
         </>
       )}
       <ErrorNote>{err}</ErrorNote>
+    </Card>
+  )
+}
+
+// Backups: an automatic snapshot is saved every night (kept 14 days). Downloading one now and then
+// keeps a copy outside Supabase, which protects against losing the whole project.
+function Backups({ data }) {
+  const [snaps, setSnaps] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const [err, setErr] = useState(null)
+  const load = async () => {
+    const { data: rows, error } = await supabase.rpc('list_snapshots')
+    if (error) { setErr(error.message); setSnaps([]) } else { setErr(null); setSnaps(rows || []) }
+  }
+  useEffect(() => { load() }, [])
+  async function download(id, at) {
+    setBusy(id)
+    const { data: d, error } = await supabase.rpc('get_snapshot', { p_id: id })
+    setBusy(null)
+    if (error) return notify(error.message, 'error')
+    const blob = new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = `Ara backup ${String(at).slice(0, 10)}.json`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    try { localStorage.setItem('ara-last-backup', new Date().toISOString()) } catch { /* private mode */ }
+  }
+  async function takeNow() {
+    setBusy('now')
+    const { error } = await supabase.rpc('take_snapshot')
+    setBusy(null)
+    if (error) return notify(error.message, 'error')
+    notify('Snapshot saved')
+    load()
+  }
+  return (
+    <Card className="space-y-3 p-5">
+      <h2 className="font-semibold">Backups</h2>
+      <p className="text-sm text-ink-soft">A full snapshot is saved automatically every night at 2 AM and kept for 14 days. Download one every week or two and keep it in Google Drive, so a copy exists outside Supabase.</p>
+      {err && <p className="text-sm text-rust">Snapshots aren&apos;t set up yet: {err}</p>}
+      {snaps && snaps.length > 0 && (
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          {snaps.slice(0, 5).map((x) => (
+            <li key={x.id} className="flex items-center justify-between px-3 py-2">
+              <span>{new Date(x.taken_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} <span className="num text-xs text-ink-faint">{x.size_kb} kB</span></span>
+              <Button size="sm" variant="ghost" onClick={() => download(x.id, x.taken_at)} loading={busy === x.id}>Download</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={takeNow} loading={busy === 'now'}>Save a snapshot now</Button>
+        <Button size="sm" variant="secondary" onClick={() => exportBackup(data)}>Download as Excel</Button>
+      </div>
+    </Card>
+  )
+}
+
+// Privacy notice promise: photos from applications that were not approved are deleted after 60 days.
+function PhotoCleanup() {
+  const { clients, loansByClient, reload } = useData()
+  const [busy, setBusy] = useState(false)
+  const cutoff = new Date(Date.now() - 60 * 864e5).toISOString()
+  const stale = clients.filter((c) => (c.id_photo_path || c.selfie_path) && c.created_at < cutoff
+    && (c.status === 'rejected' || (c.status === 'pending' && !(loansByClient[c.id] || []).some((l) => ['active', 'paid', 'for_release', 'awaiting_signature'].includes(l.status)))))
+  async function run() {
+    if (!confirm(`Delete the ID and selfie photos of ${stale.length} application${stale.length === 1 ? '' : 's'} not approved within 60 days? This cannot be undone.`)) return
+    setBusy(true)
+    const paths = stale.flatMap((c) => [c.id_photo_path, c.selfie_path]).filter(Boolean)
+    const { error } = await supabase.storage.from('kyc').remove(paths)
+    if (!error) {
+      const r = await supabase.from('clients').update({ id_photo_path: null, selfie_path: null }).in('id', stale.map((c) => c.id))
+      if (r.error) notify(r.error.message, 'error'); else notify('Old photos deleted')
+    } else notify(error.message, 'error')
+    setBusy(false)
+    reload()
+  }
+  return (
+    <Card className="space-y-3 p-5">
+      <h2 className="font-semibold">Old application photos</h2>
+      <p className="text-sm text-ink-soft">The privacy notice on the apply page promises that photos from applications that weren&apos;t approved are deleted after 60 days.</p>
+      {stale.length
+        ? <Button size="sm" variant="secondary" onClick={run} loading={busy}>Delete {stale.length} old photo set{stale.length === 1 ? '' : 's'}</Button>
+        : <p className="text-sm text-ink-faint">Nothing to delete right now.</p>}
     </Card>
   )
 }

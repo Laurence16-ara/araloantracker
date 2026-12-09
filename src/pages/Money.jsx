@@ -348,13 +348,13 @@ function Trend({ entries, month }) {
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ left: -10, right: 4 }}>
-            <CartesianGrid vertical={false} stroke="#E5DFD2" />
+            <CartesianGrid vertical={false} stroke="#E8E8E3" />
             <XAxis dataKey="m" tickLine={false} axisLine={false} fontSize={12} />
             <YAxis tickLine={false} axisLine={false} fontSize={11} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)} />
-            <Tooltip formatter={(v) => money(v)} cursor={{ fill: '#F6F3EC' }} />
+            <Tooltip formatter={(v) => money(v)} cursor={{ fill: '#FBFBF9' }} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="Income" fill="#1F5C46" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="Expenses" fill="#B23B2E" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Income" fill="#127A4B" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Expenses" fill="#B42318" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

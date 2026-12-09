@@ -1,4 +1,4 @@
-import { utils, writeFile } from 'xlsx'
+import { buildXlsx, saveFile } from './xlsx.js'
 import { SCHEDULES, todayPH } from './loanMath.js'
 
 const statusText = (l) => ({ overdue: 'Overdue', active: 'Pending', paid: 'Paid', for_release: 'Signed, to release', awaiting_signature: 'Waiting signature', rejected: 'Rejected', cancelled: 'Cancelled' })[l.state.display] || l.state.display
@@ -51,15 +51,6 @@ export function exportBackup({ clients, loans, payments, loansById }) {
   ])
 }
 
-// sheets: [{ name, rows: [ {col: value} ] }]
 export function downloadXlsx(filename, sheets) {
-  const wb = utils.book_new()
-  sheets.forEach(({ name, rows }) => {
-    const ws = utils.json_to_sheet(rows.length ? rows : [{ '': 'No data' }])
-    const keys = Object.keys(rows[0] || {})
-    ws['!cols'] = keys.map((k) => ({ wch: Math.max(10, k.length + 2, ...rows.slice(0, 200).map((r) => String(r[k] ?? '').length + 1)) }))
-    utils.book_append_sheet(wb, ws, name.slice(0, 31))
-  })
-  writeFile(wb, filename)
+  saveFile(filename, buildXlsx(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 }
-

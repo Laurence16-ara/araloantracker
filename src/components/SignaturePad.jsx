@@ -19,7 +19,7 @@ export default function SignaturePad({ onChange }) {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.lineWidth = 2.4
-    ctx.strokeStyle = '#1D1B16'
+    ctx.strokeStyle = '#111111'
   }, [])
 
   const pos = (e) => {
@@ -34,7 +34,7 @@ export default function SignaturePad({ onChange }) {
     const ctx = canvasRef.current.getContext('2d')
     ctx.beginPath()
     ctx.arc(last.current.x, last.current.y, 1.1, 0, Math.PI * 2)
-    ctx.fillStyle = '#1D1B16'
+    ctx.fillStyle = '#111111'
     ctx.fill()
   }
   const move = (e) => {

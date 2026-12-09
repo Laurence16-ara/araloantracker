@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+const expect = (a) => ({ toBe: (b) => assert.equal(a, b), toEqual: (b) => assert.deepEqual(a, b) })
 import { gcashFee, shiftMonth, monthEnd, monthsBetween } from './money.js'
 
 describe('gcashFee', () => {

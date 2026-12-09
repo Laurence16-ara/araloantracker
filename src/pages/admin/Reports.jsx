@@ -10,8 +10,8 @@ import { Button, Card, PageHeader, Segmented } from '../../components/ui.jsx'
 // so every chart has a legend and the monthly table below is the table view.
 const GREEN = '#0F7A55'
 const GOLD = '#D9A13A'
-const RUST = '#B23B2E'
-const AXIS = { fontSize: 11, fill: '#8F887C' }
+const RUST = '#B42318'
+const AXIS = { fontSize: 11, fill: '#6B6B66' }
 const short = (v) => (v >= 1000 ? `₱${Math.round(v / 1000)}k` : `₱${v}`)
 
 export default function Reports() {
@@ -77,21 +77,21 @@ export default function Reports() {
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <ChartCard title="Money lent per month" sub={`${peso(totals.lent)} in ${totals.loans} loans`}>
           <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#E5DFD2" />
-            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E5DFD2' }} tickFormatter={(v) => v.split(' ')[0]} />
+            <CartesianGrid vertical={false} stroke="#E8E8E3" />
+            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E8E8E3' }} tickFormatter={(v) => v.split(' ')[0]} />
             <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={short} width={52} />
-            <Tooltip cursor={{ fill: '#F6F3EC' }} content={<Tip />} />
+            <Tooltip cursor={{ fill: '#FBFBF9' }} content={<Tip />} />
             <Bar dataKey="lent" name="Lent" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={36} />
           </BarChart>
         </ChartCard>
 
         <ChartCard title="Interest: booked vs collected" sub={`booked ${peso(totals.booked)} · collected ${peso(totals.collected)}`}>
           <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barGap={2}>
-            <CartesianGrid vertical={false} stroke="#E5DFD2" />
-            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E5DFD2' }} tickFormatter={(v) => v.split(' ')[0]} />
+            <CartesianGrid vertical={false} stroke="#E8E8E3" />
+            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E8E8E3' }} tickFormatter={(v) => v.split(' ')[0]} />
             <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={short} width={52} />
-            <Tooltip cursor={{ fill: '#F6F3EC' }} content={<Tip />} />
-            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: '#57524A' }}>{v}</span>} />
+            <Tooltip cursor={{ fill: '#FBFBF9' }} content={<Tip />} />
+            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: '#4F4F4B' }}>{v}</span>} />
             <Bar dataKey="booked" name="Booked (loans given)" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={22} />
             <Bar dataKey="collected" name="Collected (payments)" fill={GOLD} radius={[4, 4, 0, 0]} maxBarSize={22} />
           </BarChart>
@@ -99,21 +99,21 @@ export default function Reports() {
 
         <ChartCard title="Overdue by how late" sub={`${peso(r.buckets.reduce((s, b) => s + b.amount, 0))} unpaid past due`}>
           <BarChart data={r.buckets} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#E5DFD2" />
-            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E5DFD2' }} />
+            <CartesianGrid vertical={false} stroke="#E8E8E3" />
+            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E8E8E3' }} />
             <YAxis tick={AXIS} tickLine={false} axisLine={false} tickFormatter={short} width={52} />
-            <Tooltip cursor={{ fill: '#F6F3EC' }} content={<Tip countKey="count" />} />
+            <Tooltip cursor={{ fill: '#FBFBF9' }} content={<Tip countKey="count" />} />
             <Bar dataKey="amount" name="Overdue balance" fill={RUST} radius={[4, 4, 0, 0]} maxBarSize={56} />
           </BarChart>
         </ChartCard>
 
         <ChartCard title="New vs returning clients" sub="clients who borrowed each month">
           <BarChart data={data} margin={{ top: 8, right: 4, left: -24, bottom: 0 }} barGap={2}>
-            <CartesianGrid vertical={false} stroke="#E5DFD2" />
-            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E5DFD2' }} tickFormatter={(v) => v.split(' ')[0]} />
+            <CartesianGrid vertical={false} stroke="#E8E8E3" />
+            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: '#E8E8E3' }} tickFormatter={(v) => v.split(' ')[0]} />
             <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
-            <Tooltip cursor={{ fill: '#F6F3EC' }} content={<Tip plain />} />
-            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: '#57524A' }}>{v}</span>} />
+            <Tooltip cursor={{ fill: '#FBFBF9' }} content={<Tip plain />} />
+            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: '#4F4F4B' }}>{v}</span>} />
             <Bar dataKey="returning" name="Returning" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={22} />
             <Bar dataKey="newC" name="New" fill={GOLD} radius={[4, 4, 0, 0]} maxBarSize={22} />
           </BarChart>

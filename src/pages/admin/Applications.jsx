@@ -36,7 +36,7 @@ function ReleaseCard({ loan }) {
   const [releaseDate, setReleaseDate] = useState(loan.release_date || todayPH())
   const [schedule, setSchedule] = useState(loan.schedule || 'semi_monthly')
   // Signed on the apply form: Ara still picks the schedule and release date here. Signed from a link: terms are locked.
-  const signedTerms = Boolean(loan.signature) && loan.signed_via !== 'application'
+  const signedTerms = Boolean(loan.signed_at) && loan.signed_via !== 'application'
   const [copied, setCopied] = useState(false)
   const plan = schedulePlan({ ...loan, schedule, release_date: releaseDate })
   const [busy, setBusy] = useState(null)
@@ -80,7 +80,7 @@ function ReleaseCard({ loan }) {
       {isNew && (
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,280px)_1fr]">
           <div><div className="label">Selfie with ID and Valid ID · {c.id_type}</div><KycPhotos client={c} />
-            {c.signature && <div className="mt-3"><div className="label">Signature on application</div><img src={c.signature} alt="Applicant's signature" className="mt-1 h-20 w-full rounded-lg border border-line bg-white object-contain p-2" /></div>}
+            <ApplicantSignature clientId={c.id} />
           </div>
           <dl className="space-y-1.5 text-sm">
             <Info k="Mobile" v={c.phone} />
@@ -181,4 +181,16 @@ function WaitingCard({ loan }) {
       </div>
     </Card>
   )
+}
+
+// The applicant's signature image is fetched only when shown (it is left out of the list download).
+function ApplicantSignature({ clientId }) {
+  const [sig, setSig] = useState(null)
+  useEffect(() => {
+    let live = true
+    supabase.from('clients').select('signature').eq('id', clientId).single().then(({ data }) => { if (live) setSig(data?.signature || null) })
+    return () => { live = false }
+  }, [clientId])
+  if (!sig) return null
+  return <div className="mt-3"><div className="label">Signature on application</div><img src={sig} alt="Applicant's signature" className="mt-1 h-20 w-full rounded-lg border border-line bg-white object-contain p-2" /></div>
 }

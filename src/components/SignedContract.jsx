@@ -3,6 +3,7 @@ import { toBlob } from 'html-to-image'
 import ContractView from './ContractView.jsx'
 import { Button } from './ui.jsx'
 import { schedulePlan, peso, fmtDate, SCHEDULES } from '../lib/loanMath.js'
+import { useLoanImages } from '../lib/data.jsx'
 
 const IMG_OPTS = { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true }
 
@@ -104,7 +105,14 @@ function useContractImage(loan, client) {
 }
 
 // Full contract view with buttons (used in the contract window).
-export default function SignedContract({ loan, client, settings }) {
+// Lists don't carry the signature images; merge them in once they've loaded.
+function useFullLoan(loan) {
+  const imgs = useLoanImages(loan)
+  return imgs ? { ...loan, ...imgs } : loan
+}
+
+export default function SignedContract({ loan: base, client, settings }) {
+  const loan = useFullLoan(base)
   const { ref, busy, msg, copyImage, shareImage } = useContractImage(loan, client)
   return (
     <div>
@@ -120,12 +128,13 @@ export default function SignedContract({ loan, client, settings }) {
 }
 
 // One-tap button for cards: renders the contract off-screen and copies it as an image.
-export function CopyContractImageButton({ loan, client, settings, size = 'sm', variant = 'secondary' }) {
+export function CopyContractImageButton({ loan: base, client, settings, size = 'sm', variant = 'secondary' }) {
+  const loan = useFullLoan(base)
   const { ref, busy, msg, copyImage } = useContractImage(loan, client)
   if (!loan.contract_text) return null
   return (
     <>
-      <Button size={size} variant={variant} onClick={copyImage} loading={busy === 'copy'}>Copy contract image</Button>
+      <Button size={size} variant={variant} onClick={copyImage} loading={busy === 'copy'} disabled={Boolean(base.signed_at) && !loan.signature}>Copy contract image</Button>
       {msg && <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-paper shadow-lg lg:bottom-6">{msg}</div>}
       <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, width: 720, pointerEvents: 'none' }}>
         <ContractSheet loan={loan} client={client} settings={settings} sheetRef={ref} />

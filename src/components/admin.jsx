@@ -114,7 +114,11 @@ export function NewLoanModal({ open, onClose, clientId }) {
     if (!open) return
     setFix({ phone: '', address: '' })
     setMode('existing'); setPick(clientId || ''); setSearch(''); setNc({ full_name: '', phone: '', address: '' })
-    setF({ principal: '', interest_rate: settings?.default_rate ?? 20, interest: '', schedule: 'semi_monthly', release_date: todayPH(), sign: 'link' })
+    // Reloan: start from the client's last loan (same amount, rate and schedule). Ara only changes what's different.
+    const last = clientId && (loansByClient[clientId] || []).filter((l) => ['active', 'paid'].includes(l.status))
+      .sort((a, b) => (b.release_date || '').localeCompare(a.release_date || '') || b.loan_no - a.loan_no)[0]
+    setF({ principal: last ? String(Number(last.principal)) : '', interest_rate: last ? Number(last.interest_rate) : settings?.default_rate ?? 20, interest: '',
+      schedule: last?.schedule || 'semi_monthly', release_date: todayPH(), sign: 'link', fromLast: last ? last.loan_no : null })
     setInterestEdited(false); setErr(null); setCreated(null)
     // Only reset when the window opens. Reloading the data after saving must not wipe the signing link screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,7 +259,7 @@ export function NewLoanModal({ open, onClose, clientId }) {
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Loan amount">
+            <Field label="Loan amount" hint={f.fromLast ? `Same as last loan (#${f.fromLast}); change if needed` : undefined}>
               <input className="input text-lg font-semibold num" inputMode="numeric" value={f.principal} onChange={(e) => setF({ ...f, principal: e.target.value.replace(/[^\d.]/g, '') })} placeholder="₱" />
             </Field>
             <Field label="Release date">
@@ -337,17 +341,7 @@ export function PaymentModal({ open, onClose, loan, payment }) {
     const { error } = payment
       ? await supabase.from('payments').update(row).eq('id', payment.id)
       : await supabase.from('payments').insert({ loan_id: loan.id, ...row })
-    const paidAfter = round2(loan.state.paid - (payment ? Number(payment.amount) : 0) + amount)
-    if (!error && paidAfter >= loan.state.total && loan.status === 'active') {
-      await supabase.from('loans').update({ status: 'paid', paid_at: f.paid_on }).eq('id', loan.id)
-    } else if (!error && payment && loan.status === 'paid') {
-      // Keep the loan in step with the edited payment: reopen it if it is no longer covered, else fix the paid date.
-      if (paidAfter < loan.state.total) await supabase.from('loans').update({ status: 'active', paid_at: null }).eq('id', loan.id)
-      else {
-        const last = loan.payments.map((p) => (p.id === payment.id ? f.paid_on : p.paid_on)).sort().pop()
-        if (last && last !== loan.paid_at) await supabase.from('loans').update({ paid_at: last }).eq('id', loan.id)
-      }
-    }
+    // Paid / active status is kept in step with payments by the database (payments_sync_status trigger).
     setBusy(false)
     if (error) return setErr(error.message)
     await reload()
@@ -487,7 +481,7 @@ function wrapLines(ctx, text, width) {
   }
   return out
 }
-const SUMMARY_FONT = '600 30px "Plus Jakarta Sans", system-ui, sans-serif'
+const SUMMARY_FONT = '500 30px "IBM Plex Sans", system-ui, sans-serif'
 const SUMMARY_LINE = 44
 
 // turns: quarter turns clockwise applied to the ID photo. summary: optional text printed under the photos.
@@ -522,9 +516,9 @@ function drawKycSheet(selfie, idPhoto, turns, summary = '') {
     y += idDrawH + GAP
   }
   if (lines.length) {
-    ctx.fillStyle = '#F6F3EC'
+    ctx.fillStyle = '#FBFBF9'
     ctx.fillRect(PAD, y, inner, summaryH)
-    ctx.fillStyle = '#1D1B16'
+    ctx.fillStyle = '#111111'
     ctx.font = SUMMARY_FONT
     ctx.textBaseline = 'middle'
     lines.forEach((line, i) => ctx.fillText(line, PAD + 20, y + 20 + SUMMARY_LINE * i + SUMMARY_LINE / 2))

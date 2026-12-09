@@ -4,17 +4,20 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        serif: ['"Fraunces"', 'Georgia', 'serif'],
+        // Concept B: one sans for everything, a mono for amounts so columns line up.
+        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        serif: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
-        paper: '#F6F3EC',
-        card: '#FFFDF8',
-        ink: { DEFAULT: '#1D1B16', soft: '#57524A', faint: '#8F887C' },
-        line: '#E5DFD2',
-        moss: { DEFAULT: '#1F5C46', dark: '#16422F', light: '#E3EFE8' },
-        amber: { DEFAULT: '#B7791F', light: '#FBF0DC' },
-        rust: { DEFAULT: '#B23B2E', light: '#F8E3DF' },
+        // Concept B palette: near-black on off-white, one green for paid, red only for late.
+        paper: '#FBFBF9',
+        card: '#FFFFFF',
+        ink: { DEFAULT: '#111111', soft: '#4F4F4B', faint: '#6B6B66' },
+        line: '#E8E8E3',
+        moss: { DEFAULT: '#127A4B', dark: '#0D5C38', light: '#E6F2EB' },
+        amber: { DEFAULT: '#A15C07', light: '#FDF1DC' },
+        rust: { DEFAULT: '#B42318', light: '#FDECEA' },
       },
       boxShadow: { card: '0 1px 0 rgba(29,27,22,0.04), 0 1px 3px rgba(29,27,22,0.06)' },
     },

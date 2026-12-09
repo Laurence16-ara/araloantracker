@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { peso } from '../lib/loanMath.js'
 import { supabase } from '../lib/supabase.js'
 import { DataProvider, useData } from '../lib/data.jsx'
-import { Button, Card, ErrorNote, Field, Spinner } from './ui.jsx'
+import { Button, Card, ErrorNote, Field, Spinner, Toaster } from './ui.jsx'
 import { cx } from '../lib/utils.js'
-import { ArrowUpRight, CalendarCheck, FileSignature, ListOrdered, BarChart3, Settings as SettingsIcon, Users, Wallet } from 'lucide-react'
+import { ArrowUpRight, CalendarCheck, FileSignature, ListOrdered, BarChart3, Search, Settings as SettingsIcon, Users } from 'lucide-react'
 
 export default function AdminLayout() {
   return (
@@ -38,7 +39,8 @@ export function AdminGate({ children }) {
     if (!session) return
     let next = null
     try { next = sessionStorage.getItem('after-login'); sessionStorage.removeItem('after-login') } catch { /* private mode */ }
-    if (next && next.startsWith('/') && next !== window.location.pathname) window.location.replace(next)
+    // Only our own admin pages: never a protocol-relative or outside address.
+    if (next && /^\/(admin|money)(\/[A-Za-z0-9/_-]*)?$/.test(next) && next !== window.location.pathname) window.location.replace(next)
   }, [session])
 
   if (session === undefined || (session && isAdmin === null)) return <FullSpinner />
@@ -66,7 +68,8 @@ const NAV = [
 function Shell({ email }) {
   const { loading, error, loans, reload } = useData()
   const loc = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => { window.scrollTo(0, 0); setSearchOpen(false) }, [loc.pathname])
   // New = sent from the apply page and not yet reviewed (no contract link prepared). Red, because it needs Ara.
   const newApps = loans.filter((l) => (l.status === 'for_release' && l.signed_via === 'application') || (l.status === 'awaiting_signature' && !l.sign_token)).length
   const pendingApps = loans.filter((l) => l.status === 'for_release' && l.signed_via !== 'application').length
@@ -75,77 +78,128 @@ function Shell({ email }) {
     const base = document.title.replace(/^\(\d+\+?\)\s*/, '')
     document.title = newApps ? `(${newApps}) ${base}` : base
   }, [newApps, loc.pathname])
+  // ⌘K / Ctrl+K or "/" opens search from anywhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); setSearchOpen(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
-    <div className="min-h-screen lg:flex">
-      {/* Sidebar (desktop) */}
-      <aside className="no-print hidden w-60 shrink-0 border-r border-line bg-card lg:block">
-        <div className="sticky top-0 flex h-screen flex-col p-4">
-          <Brand />
-          <nav className="mt-6 space-y-0.5">
-            {NAV.map(([to, label, Icon, end]) => (
+    <div className="min-h-screen">
+      {/* Top bar: tabs on desktop, brand + search on phone */}
+      <header className="no-print sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
+          <NavLink to="/admin" className="text-[15px] font-semibold">Ara</NavLink>
+          <nav className="hidden items-center gap-1 lg:flex">
+            {NAV.filter(([to]) => !to.endsWith('settings')).map(([to, label, , end]) => (
               <NavLink key={to} to={to} end={end}
-                className={({ isActive }) => cx('flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors', isActive ? 'bg-moss-light text-moss' : 'text-ink-soft hover:bg-paper hover:text-ink')}>
-                <Icon size={16} strokeWidth={1.5} className="shrink-0" />
-                <span className="flex-1">{label}</span>
-                {to.endsWith('applications') && newApps > 0 && <span className="min-w-[20px] rounded-full bg-rust px-1.5 text-center text-[11px] font-semibold leading-5 text-white" title={`${newApps} new application${newApps > 1 ? 's' : ''}`}>{newApps}</span>}
-                {to.endsWith('applications') && pendingApps > 0 && <span className="rounded-full bg-amber px-1.5 text-[11px] text-white" title={`${pendingApps} signed, waiting for release`}>{pendingApps}</span>}
+                className={({ isActive }) => cx('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors', isActive ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink')}>
+                {label}
+                {to.endsWith('applications') && newApps > 0 && <span className="min-w-[18px] rounded-full bg-rust px-1.5 text-center text-[11px] leading-[18px] text-white" title={`${newApps} new`}>{newApps}</span>}
+                {to.endsWith('applications') && !newApps && pendingApps > 0 && <span className="min-w-[18px] rounded-full bg-amber px-1.5 text-center text-[11px] leading-[18px] text-white" title={`${pendingApps} to release`}>{pendingApps}</span>}
               </NavLink>
             ))}
           </nav>
-          <div className="mt-6 border-t border-line pt-4">
-            <a href="/money" className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink">
-              <Wallet size={16} strokeWidth={1.5} className="shrink-0" /><span className="flex-1">Money</span><ArrowUpRight size={14} strokeWidth={1.5} className="text-ink-faint" />
-            </a>
+          <div className="ml-auto flex items-center gap-1.5">
+            <button onClick={() => setSearchOpen(true)} aria-label="Search"
+              className="flex h-9 items-center gap-2 rounded-lg border border-line bg-card px-2.5 text-[13px] text-ink-faint transition-colors hover:text-ink lg:w-64">
+              <Search size={15} strokeWidth={1.8} /><span className="hidden flex-1 text-left lg:inline">Search clients or loan #</span><kbd className="hidden font-mono text-[11px] lg:inline">⌘K</kbd>
+            </button>
+            <a href="/money" className="hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-soft hover:text-ink sm:flex">Money<ArrowUpRight size={13} strokeWidth={1.8} /></a>
+            <a href="/money" className="flex h-9 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-ink-soft sm:hidden">Money</a>
+            <NavLink to="/admin/settings" aria-label="Settings" className={({ isActive }) => cx('flex h-9 w-9 items-center justify-center rounded-lg', isActive ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink')}><SettingsIcon size={17} strokeWidth={1.6} /></NavLink>
+            <button onClick={() => supabase.auth.signOut()} title={`Signed in as ${email}`} className="hidden h-9 rounded-lg px-2.5 text-[13px] text-ink-faint hover:text-ink lg:block">Sign out</button>
           </div>
-          <div className="mt-auto border-t border-line pt-3 text-xs text-ink-faint">
-            <div className="truncate">{email}</div>
-            <button className="mt-1 font-semibold text-ink-soft hover:text-ink" onClick={() => supabase.auth.signOut()}>Sign out</button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Top bar (mobile) */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-line bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden">
-        <Brand />
-        <div className="flex items-center gap-1">
-          <a href="/money" className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft">Money</a>
-          <NavLink to="/admin/settings" className="rounded-lg p-2 text-ink-soft" aria-label="Settings"><SettingsIcon size={18} strokeWidth={1.5} /></NavLink>
         </div>
       </header>
 
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+      <main className="px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8">
         <div className="mx-auto max-w-6xl">
           {error && <div className="mb-4"><ErrorNote>Couldn't load data: {error} <button className="ml-2 underline" onClick={reload}>Retry</button></ErrorNote></div>}
           {loading ? <FullSpinner inline /> : <Outlet />}
         </div>
       </main>
 
-      {/* Bottom nav (mobile) */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      {/* Bottom tabs (phone) */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.filter(([to]) => !to.endsWith('applications') && !to.endsWith('settings')).map(([to, label, Icon, end]) => (
           <NavLink key={to} to={to} end={end}
-            className={({ isActive }) => cx('relative flex flex-col items-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-moss' : 'text-ink-faint')}>
+            className={({ isActive }) => cx('relative flex flex-col items-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-ink' : 'text-ink-faint')}>
             <Icon size={20} strokeWidth={1.5} />
             {label}
             {to === '/admin' && (newApps > 0 || pendingApps > 0) && <span className={cx('absolute right-[26%] top-1 min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-semibold text-white', newApps > 0 ? 'bg-rust' : 'bg-amber')}>{newApps || pendingApps}</span>}
           </NavLink>
         ))}
       </nav>
+      <Toaster />
+      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </div>
+  )
+}
+
+// One search box for the whole admin: people by name, other names or phone, and loans by number.
+function SearchDialog({ open, onClose }) {
+  const { clients, loans, loansByClient } = useData()
+  const nav = useNavigate()
+  const [q, setQ] = useState('')
+  const [i, setI] = useState(0)
+  useEffect(() => { if (open) { setQ(''); setI(0) } }, [open])
+  const results = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    if (!t) return []
+    const digits = t.replace(/\D/g, '')
+    const out = []
+    const no = t.replace(/^#/, '')
+    if (/^\d+$/.test(no)) loans.filter((l) => String(l.loan_no).startsWith(no)).slice(0, 4).forEach((l) =>
+      out.push({ key: 'l' + l.id, to: `/admin/loans/${l.id}`, title: `Loan #${l.loan_no}`, sub: `${l.client?.full_name || ''} · ${peso(l.principal)}` }))
+    clients.filter((c) => `${c.full_name} ${c.aliases || ''}`.toLowerCase().includes(t) || (digits.length >= 4 && (c.phone || '').replace(/\D/g, '').includes(digits)))
+      .slice(0, 8).forEach((c) => {
+        const ls = loansByClient[c.id] || []
+        const bal = ls.filter((l) => l.status === 'active').reduce((s, l) => s + l.state.balance, 0)
+        out.push({ key: 'c' + c.id, to: `/admin/clients/${c.id}`, title: c.full_name, sub: [c.phone, bal ? `${peso(bal)} owed` : null].filter(Boolean).join(' · ') })
+      })
+    return out
+  }, [q, clients, loans, loansByClient])
+  if (!open) return null
+  const go = (r) => { onClose(); nav(r.to) }
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-card shadow-xl" role="dialog" aria-label="Search">
+        <div className="flex items-center gap-2 border-b border-line px-4">
+          <Search size={16} strokeWidth={1.8} className="text-ink-faint" />
+          <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0) }} placeholder="Name, phone, or loan #"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') onClose()
+              else if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(x + 1, results.length - 1)) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(x - 1, 0)) }
+              else if (e.key === 'Enter' && results[i]) go(results[i])
+            }}
+            className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-ink-faint" />
+          <button onClick={onClose} className="text-xs text-ink-faint">Esc</button>
+        </div>
+        {q.trim() && (
+          <ul className="max-h-[50vh] overflow-y-auto py-1">
+            {results.length ? results.map((r, n) => (
+              <li key={r.key}>
+                <button onClick={() => go(r)} onMouseEnter={() => setI(n)} className={cx('flex w-full flex-col px-4 py-2.5 text-left', n === i && 'bg-paper')}>
+                  <span className="text-sm font-medium">{r.title}</span>
+                  {r.sub && <span className="text-xs text-ink-faint">{r.sub}</span>}
+                </button>
+              </li>
+            )) : <li className="px-4 py-6 text-center text-sm text-ink-faint">No matches</li>}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }
 
 function Brand() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-moss font-serif text-base font-semibold text-paper">₱</div>
-      <div className="leading-tight">
-        <div className="text-sm font-semibold">Ara Loan Tracker</div>
-        <div className="text-[11px] text-ink-faint">Admin</div>
-      </div>
-    </div>
-  )
+  return <div className="text-[15px] font-semibold">Ara</div>
 }
 
 export function FullSpinner({ inline }) {

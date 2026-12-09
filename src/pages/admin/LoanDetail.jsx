@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase.js'
 import { useData } from '../../lib/data.jsx'
 import { peso, fmtDate, SCHEDULES, interestFor, todayPH, loanSummaryText } from '../../lib/loanMath.js'
-import { Badge, Button, Card, Empty, ErrorNote, Field, Modal, Segmented } from '../../components/ui.jsx'
+import { Badge, Button, Card, Empty, ErrorNote, Field, Modal, Segmented, notify } from '../../components/ui.jsx'
 import { CopyKycSummaryButton, PaymentModal, SignLinkBox } from '../../components/admin.jsx'
 import SignedContract, { CopyContractImageButton } from '../../components/SignedContract.jsx'
 import { payoutLabel } from '../../lib/payout.js'
@@ -23,18 +23,19 @@ export default function LoanDetail() {
 
   const update = async (patch) => {
     const { error } = await supabase.from('loans').update(patch).eq('id', loan.id)
-    if (error) alert(error.message)
+    if (error) notify(error.message, 'error')
     reload()
   }
   const delPayment = async (p) => {
     if (!confirm(`Delete payment of ${peso(p.amount)} on ${fmtDate(p.paid_on)}?`)) return
-    await supabase.from('payments').delete().eq('id', p.id)
-    if (loan.status === 'paid' && loan.state.paid - Number(p.amount) < loan.state.total) await supabase.from('loans').update({ status: 'active', paid_at: null }).eq('id', loan.id)
+    const { error } = await supabase.from('payments').delete().eq('id', p.id)
+    if (error) notify(error.message, 'error')
     reload()
   }
   const del = async () => {
     if (!confirm('Delete this loan and all its payments? This cannot be undone.')) return
-    await supabase.from('loans').delete().eq('id', loan.id)
+    const { error } = await supabase.from('loans').delete().eq('id', loan.id)
+    if (error) return notify(error.message, 'error')
     await reload()
     nav(-1)
   }
@@ -52,8 +53,8 @@ export default function LoanDetail() {
         </div>
         <div className="flex flex-wrap gap-2">
           {loan.status === 'active' && <Button onClick={() => setPay(true)}>Add payment</Button>}
-          {loan.signature && <Button variant="secondary" onClick={() => setContract(true)}>Contract</Button>}
-          {loan.signature && <CopyContractImageButton loan={loan} client={c} settings={settings} size="md" />}
+          {loan.signed_at && loan.contract_text && <Button variant="secondary" onClick={() => setContract(true)}>Contract</Button>}
+          {loan.signed_at && loan.contract_text && <CopyContractImageButton loan={loan} client={c} settings={settings} size="md" />}
           {loan.release_date && <CopyKycSummaryButton client={c} summary={loanSummaryText(loan, settings?.penalty_rate ?? 3)} />}
           <Button variant="secondary" onClick={() => setEdit(true)}>Edit</Button>
         </div>
@@ -156,7 +157,7 @@ function EditLoanModal({ open, onClose, loan }) {
   const [f, setF] = useState({})
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
-  const signedTerms = Boolean(loan.signature)
+  const signedTerms = Boolean(loan.signed_at)
   useEffect(() => {
     if (open) setF({ principal: loan.principal, interest_rate: loan.interest_rate, interest: loan.interest, schedule: loan.schedule, release_date: loan.release_date || '', note: loan.note || '' })
   }, [open, loan])

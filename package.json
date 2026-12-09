@@ -7,17 +7,17 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/lib/loanMath.test.js"
+    "test": "node --test src/lib/*.test.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.45.4",
+    "@supabase/supabase-js": "2.120.0",
+    "fflate": "0.8.3",
     "html-to-image": "^1.11.11",
     "lucide-react": "^0.460.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-router-dom": "6.28.0",
-    "recharts": "2.13.3",
-    "xlsx": "0.18.5"
+    "react-router-dom": "7.18.7",
+    "recharts": "2.13.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "4.3.4",

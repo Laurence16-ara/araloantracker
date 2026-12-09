@@ -27,6 +27,7 @@ export default function Apply() {
   const [selfieFile, setSelfieFile] = useState(null)
   const [holdingId, setHoldingId] = useState(false)
   const [signature, setSignature] = useState(null)
+  const [consent, setConsent] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -110,6 +111,7 @@ export default function Apply() {
       }
     }
     if (s === LAST && !signature) e.signature = 'Please sign in the box.'
+    if (s === LAST && !consent) e.consent = 'Please read and agree to the privacy notice.'
     setErrors(e)
     return !Object.keys(e).length
   }
@@ -142,7 +144,7 @@ export default function Apply() {
     try {
       const payload = new FormData()
       payload.append('captchaToken', captchaToken)
-      payload.append('application', JSON.stringify({ full_name: f.full_name, address: f.address, id_type: f.id_type, phone: normalizePhone(f.phone), principal: amount, payout_method: f.payout_method, payout_other: f.payout_method === 'other' ? f.payout_other.trim() : null, payout_account: payoutNumber, signature, contract_text: contractText }))
+      payload.append('application', JSON.stringify({ full_name: f.full_name, address: f.address, id_type: f.id_type, phone: normalizePhone(f.phone), principal: amount, payout_method: f.payout_method, payout_other: f.payout_method === 'other' ? f.payout_other.trim() : null, payout_account: payoutNumber, signature, contract_text: contractText, privacy_consent: true }))
       payload.append('idPhoto', await compressImage(idFile), 'id.jpg')
       payload.append('selfie', await compressImage(selfieFile), 'selfie.jpg')
       const { data, error } = await supabase.functions.invoke('submit-application', { body: payload })
@@ -332,6 +334,21 @@ export default function Apply() {
               <p className="mb-2 text-sm text-ink-soft">By signing, I confirm that my details are true and I agree to this loan agreement.</p>
               <SignaturePad onChange={(v) => { setSignature(v); setErrors((e) => ({ ...e, signature: undefined })) }} />
               {errors.signature && <p className="mt-1 text-sm text-red-700">{errors.signature}</p>}
+            </div>
+            <div className="border-t border-line pt-3">
+              <details className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+                <summary className="cursor-pointer font-medium text-ink">Privacy notice</summary>
+                <div className="mt-2 space-y-2">
+                  <p>{settings.lender_name || 'The lender'} collects your name, address, mobile number, valid ID, selfie with ID, signature and payout account only to check who you are, decide on your loan, send the money, and collect payments.</p>
+                  <p>Your photos and details are stored privately and can be seen only by the lender. They are not shared or sold. Photos from applications that are not approved are deleted after 60 days; records of approved loans are kept while the loan is open and as long as the law requires after.</p>
+                  <p>You can ask to see, correct, or delete your information by messaging the lender, as provided by the Data Privacy Act of 2012 (RA 10173).</p>
+                </div>
+              </details>
+              <label className={cx('mt-3 flex cursor-pointer items-start gap-3 rounded-xl border-2 bg-white px-4 py-3 text-sm', errors.consent ? 'border-rust/50' : consent ? 'border-moss' : 'border-line')}>
+                <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-moss" checked={consent} onChange={(e) => { setConsent(e.target.checked); setErrors((x) => ({ ...x, consent: undefined })) }} />
+                <span>I have read the privacy notice and agree to the collection and use of my information as described.</span>
+              </label>
+              {errors.consent && <p className="mt-1 text-sm text-red-700">{errors.consent}</p>}
             </div>
             <div className="pt-2">{!import.meta.env.VITE_TURNSTILE_SITE_KEY ? <ErrorNote>Application security check is not configured yet.</ErrorNote> : <div ref={captchaRef} />}</div>
             <ErrorNote>{submitErr}</ErrorNote>

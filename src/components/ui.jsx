@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { cx } from '../lib/utils.js'
 
 export function Button({ variant = 'primary', size = 'md', className, loading, children, ...p }) {
@@ -138,6 +138,32 @@ export function Segmented({ value, onChange, options, disabled = false }) {
         >
           {l}
         </button>
+      ))}
+    </div>
+  )
+}
+
+// Small messages at the bottom of the screen instead of browser pop-ups.
+// notify('Saved') or notify('Could not save: …', 'error') from anywhere.
+export function notify(text, tone = 'info') {
+  window.dispatchEvent(new CustomEvent('ara-toast', { detail: { text: String(text), tone } }))
+}
+
+export function Toaster() {
+  const [items, setItems] = useState([])
+  useEffect(() => {
+    const on = (e) => {
+      const id = Math.random().toString(36).slice(2)
+      setItems((xs) => [...xs.slice(-2), { id, ...e.detail }])
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), e.detail.tone === 'error' ? 6000 : 2800)
+    }
+    window.addEventListener('ara-toast', on)
+    return () => window.removeEventListener('ara-toast', on)
+  }, [])
+  return (
+    <div className="no-print pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6" aria-live="polite">
+      {items.map((t) => (
+        <div key={t.id} className={cx('pointer-events-auto max-w-sm rounded-xl px-4 py-2.5 text-sm shadow-lg', t.tone === 'error' ? 'bg-rust text-white' : 'bg-ink text-paper')}>{t.text}</div>
       ))}
     </div>
   )

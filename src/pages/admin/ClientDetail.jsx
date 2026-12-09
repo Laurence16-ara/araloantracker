@@ -7,7 +7,7 @@ import { peso, fmtDate, diffDays, loanSummaryText } from '../../lib/loanMath.js'
 import { quickPay, undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
 import { payoutLabel } from '../../lib/payout.js'
 import { cx } from '../../lib/utils.js'
-import { Avatar, Badge, Button, Card, Empty, ErrorNote, Modal } from '../../components/ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, ErrorNote, Modal, notify } from '../../components/ui.jsx'
 import { ClientModal, NewLoanModal, KycPhotos, CopyKycSummaryButton } from '../../components/admin.jsx'
 
 export default function ClientDetail() {
@@ -44,21 +44,22 @@ export default function ClientDetail() {
     reload()
   }
   const remove = async () => {
-    if (loans.length) return alert('This client has loans. Merge them into another client instead, or delete the loans first.')
+    if (loans.length) return notify('This client has loans. Merge them into another client instead, or delete the loans first.')
     if (!confirm(`Delete ${c.full_name}?`)) return
-    await supabase.from('clients').delete().eq('id', c.id)
+    const { error } = await supabase.from('clients').delete().eq('id', c.id)
+    if (error) return notify(error.message, 'error')
     await reload()
     nav('/admin/clients')
   }
   async function pay() {
     const amount = current.state.isOverdue ? current.state.overdueAmount : next.remaining
     setBusy(true)
-    try { const pid = await quickPay(current, amount); setUndo({ pid, loanId: current.id, amount }); await reload() } catch (e) { alert(e.message) }
+    try { const pid = await quickPay(current, amount); setUndo({ pid, loanId: current.id, amount }); await reload() } catch (e) { notify(e.message, 'error') }
     setBusy(false)
   }
   async function undoPay() {
     setBusy(true)
-    try { await undoQuickPay(loans.find((l) => l.id === undo.loanId), undo.pid); setUndo(null); await reload() } catch (e) { alert(e.message) }
+    try { await undoQuickPay(loans.find((l) => l.id === undo.loanId), undo.pid); setUndo(null); await reload() } catch (e) { notify(e.message, 'error') }
     setBusy(false)
   }
   async function remind() {

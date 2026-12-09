@@ -2,7 +2,7 @@
 import { supabase } from './supabase.js'
 import { fmtDate, peso, round2, todayPH, SCHEDULES } from './loanMath.js'
 
-// Records `amount` as paid today (method bank) and closes the loan when it is covered.
+// Records `amount` as paid today (method bank). The database marks the loan paid when it is covered.
 // Returns the new payment's id so it can be undone.
 export async function quickPay(loan, amount) {
   const amt = round2(Number(amount))
@@ -12,21 +12,13 @@ export async function quickPay(loan, amount) {
     .insert({ loan_id: loan.id, amount: amt, penalty: 0, paid_on: today, method: 'bank', note: null })
     .select('id').single()
   if (error) throw error
-  if (round2(loan.state.paid + amt) >= loan.state.total && loan.status === 'active') {
-    const r = await supabase.from('loans').update({ status: 'paid', paid_at: today }).eq('id', loan.id)
-    if (r.error) throw r.error
-  }
   return data?.id
 }
 
-// Removes a payment made by quickPay and reopens the loan if it was closed by it.
+// Removes a payment made by quickPay. The database reopens the loan if it is no longer covered.
 export async function undoQuickPay(loan, paymentId) {
   const { error } = await supabase.from('payments').delete().eq('id', paymentId)
   if (error) throw error
-  if (loan.status === 'paid') {
-    const r = await supabase.from('loans').update({ status: 'active', paid_at: null }).eq('id', loan.id)
-    if (r.error) throw r.error
-  }
 }
 
 // Friendly reminder Ara can paste into Messenger.
