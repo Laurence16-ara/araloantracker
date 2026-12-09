@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase.js'
 import { DataProvider, useData } from '../lib/data.jsx'
 import { Button, Card, ErrorNote, Field, Spinner } from './ui.jsx'
 import { cx } from '../lib/utils.js'
+import { ArrowUpRight, FileSignature, LayoutDashboard, ListOrdered, BarChart3, Settings as SettingsIcon, Users, Wallet } from 'lucide-react'
 
 export default function AdminLayout() {
   return (
@@ -54,12 +55,12 @@ export function AdminGate({ children }) {
 }
 
 const NAV = [
-  ['/admin', 'Dashboard', '◧', true],
-  ['/admin/applications', 'Applications', '✎'],
-  ['/admin/records', 'Records', '☰'],
-  ['/admin/clients', 'Clients', '☺'],
-  ['/admin/reports', 'Reports', '▤'],
-  ['/admin/settings', 'Settings', '⚙'],
+  ['/admin', 'Dashboard', LayoutDashboard, true],
+  ['/admin/applications', 'Applications', FileSignature],
+  ['/admin/records', 'Records', ListOrdered],
+  ['/admin/clients', 'Clients', Users],
+  ['/admin/reports', 'Reports', BarChart3],
+  ['/admin/settings', 'Settings', SettingsIcon],
 ]
 
 function Shell({ email }) {
@@ -82,19 +83,21 @@ function Shell({ email }) {
         <div className="sticky top-0 flex h-screen flex-col p-4">
           <Brand />
           <nav className="mt-6 space-y-0.5">
-            {NAV.map(([to, label, icon, end]) => (
+            {NAV.map(([to, label, Icon, end]) => (
               <NavLink key={to} to={to} end={end}
-                className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold', isActive ? 'bg-moss-light text-moss' : 'text-ink-soft hover:bg-paper hover:text-ink')}>
-                <span className="w-4 text-center">{icon}</span>
+                className={({ isActive }) => cx('flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors', isActive ? 'bg-moss-light text-moss' : 'text-ink-soft hover:bg-paper hover:text-ink')}>
+                <Icon size={16} strokeWidth={1.5} className="shrink-0" />
                 <span className="flex-1">{label}</span>
-                {to.endsWith('applications') && newApps > 0 && <span className="min-w-[20px] rounded-full bg-rust px-1.5 text-center text-[11px] font-bold leading-5 text-white" title={`${newApps} new application${newApps > 1 ? 's' : ''}`}>{newApps}</span>}
+                {to.endsWith('applications') && newApps > 0 && <span className="min-w-[20px] rounded-full bg-rust px-1.5 text-center text-[11px] font-semibold leading-5 text-white" title={`${newApps} new application${newApps > 1 ? 's' : ''}`}>{newApps}</span>}
                 {to.endsWith('applications') && pendingApps > 0 && <span className="rounded-full bg-amber px-1.5 text-[11px] text-white" title={`${pendingApps} signed, waiting for release`}>{pendingApps}</span>}
               </NavLink>
             ))}
           </nav>
-          <a href="/money" className="mt-6 flex items-center gap-3 rounded-lg border border-dashed border-line px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-paper hover:text-ink">
-            <span className="w-4 text-center">₱</span><span className="flex-1">Money</span><span className="text-xs text-ink-faint">↗</span>
-          </a>
+          <div className="mt-6 border-t border-line pt-4">
+            <a href="/money" className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink">
+              <Wallet size={16} strokeWidth={1.5} className="shrink-0" /><span className="flex-1">Money</span><ArrowUpRight size={14} strokeWidth={1.5} className="text-ink-faint" />
+            </a>
+          </div>
           <div className="mt-auto border-t border-line pt-3 text-xs text-ink-faint">
             <div className="truncate">{email}</div>
             <button className="mt-1 font-semibold text-ink-soft hover:text-ink" onClick={() => supabase.auth.signOut()}>Sign out</button>
@@ -107,7 +110,7 @@ function Shell({ email }) {
         <Brand />
         <div className="flex items-center gap-1">
           <a href="/money" className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft">Money</a>
-          <NavLink to="/admin/settings" className="rounded-lg px-2 py-1 text-lg text-ink-soft">⚙</NavLink>
+          <NavLink to="/admin/settings" className="rounded-lg p-2 text-ink-soft" aria-label="Settings"><SettingsIcon size={18} strokeWidth={1.5} /></NavLink>
         </div>
       </header>
 
@@ -120,12 +123,12 @@ function Shell({ email }) {
 
       {/* Bottom nav (mobile) */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.slice(0, 5).map(([to, label, icon, end]) => (
+        {NAV.slice(0, 5).map(([to, label, Icon, end]) => (
           <NavLink key={to} to={to} end={end}
-            className={({ isActive }) => cx('relative flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold', isActive ? 'text-moss' : 'text-ink-faint')}>
-            <span className="text-lg leading-none">{icon}</span>
+            className={({ isActive }) => cx('relative flex flex-col items-center gap-1 py-2 text-[11px] font-medium', isActive ? 'text-moss' : 'text-ink-faint')}>
+            <Icon size={20} strokeWidth={1.5} />
             {label}
-            {to.endsWith('applications') && (newApps > 0 || pendingApps > 0) && <span className={cx('absolute right-[22%] top-1 min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-bold text-white', newApps > 0 ? 'bg-rust' : 'bg-amber')}>{newApps || pendingApps}</span>}
+            {to.endsWith('applications') && (newApps > 0 || pendingApps > 0) && <span className={cx('absolute right-[22%] top-1 min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-semibold text-white', newApps > 0 ? 'bg-rust' : 'bg-amber')}>{newApps || pendingApps}</span>}
           </NavLink>
         ))}
       </nav>
@@ -138,7 +141,7 @@ function Brand() {
     <div className="flex items-center gap-2.5">
       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-moss font-serif text-base font-semibold text-paper">₱</div>
       <div className="leading-tight">
-        <div className="text-sm font-bold">Ara Loan Tracker</div>
+        <div className="text-sm font-semibold">Ara Loan Tracker</div>
         <div className="text-[11px] text-ink-faint">Admin</div>
       </div>
     </div>

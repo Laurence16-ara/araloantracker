@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { cx } from '../../lib/utils.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { useData } from '../../lib/data.jsx'
 import { peso, fmtDate, diffDays, monthKey, monthLabel, interestShare, COUNTS_AS_LENT } from '../../lib/loanMath.js'
-import { Badge, Button, Card, Empty, PageHeader, Stat } from '../../components/ui.jsx'
+import { Button, Card, Empty, PageHeader, Stat } from '../../components/ui.jsx'
 import { NewLoanModal } from '../../components/admin.jsx'
 
 export default function Dashboard() {
@@ -46,93 +48,92 @@ export default function Dashboard() {
     }
   }, [loans, today])
 
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const needs = [
+    d.newApps > 0 && { dot: 'bg-rust', text: `${plural(d.newApps, 'new application')} to review` },
+    d.toRelease > 0 && { dot: 'bg-amber', text: `${plural(d.toRelease, 'signed loan')} waiting for release` },
+    d.awaiting > 0 && { dot: 'bg-ink-faint', text: `${d.awaiting} waiting for client signature` },
+  ].filter(Boolean)
+
   return (
     <>
       <PageHeader
         title="Dashboard"
         sub={fmtDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
-        actions={<Button onClick={() => setNewLoan(true)}>+ New loan</Button>}
+        actions={<Button onClick={() => setNewLoan(true)}>New loan</Button>}
       />
 
-      {d.newApps > 0 && (
-        <Link to="/admin/applications" className="mb-3 flex items-center justify-between rounded-xl border border-rust/30 bg-rust-light px-4 py-3 text-sm">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-6 min-w-[24px] items-center justify-center rounded-full bg-rust px-1.5 text-xs font-bold text-white">{d.newApps}</span>
-            <b>New application{d.newApps > 1 ? 's' : ''} to review</b>
-          </span>
-          <span className="font-semibold text-rust">Review →</span>
-        </Link>
-      )}
-
-      {(d.toRelease > 0 || d.awaiting > 0) && (
-        <Link to="/admin/applications" className="mb-4 flex items-center justify-between rounded-xl border border-amber/30 bg-amber-light px-4 py-3 text-sm">
-          <span>
-            {d.toRelease > 0 && <b>{d.toRelease} signed loan{d.toRelease > 1 ? 's' : ''} waiting for release</b>}
-            {d.toRelease > 0 && d.awaiting > 0 && ' · '}
-            {d.awaiting > 0 && <span>{d.awaiting} waiting for client signature</span>}
-          </span>
-          <span className="font-semibold text-amber">Review →</span>
+      {needs.length > 0 && (
+        <Link to="/admin/applications" className="mb-4 flex items-center gap-4 rounded-xl border border-line bg-card px-4 py-3 shadow-card transition-colors hover:bg-paper">
+          <ul className="flex flex-1 flex-col gap-1.5 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+            {needs.map((n) => (
+              <li key={n.text} className="flex items-center gap-2"><span className={cx('h-2 w-2 shrink-0 rounded-full', n.dot)} />{n.text}</li>
+            ))}
+          </ul>
+          <span className="flex shrink-0 items-center gap-0.5 text-sm font-medium text-moss">Applications<ChevronRight size={16} strokeWidth={1.5} /></span>
         </Link>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Money out now" value={peso(d.outstanding)} sub={`${d.activeCount} unpaid loans`} />
-        <Stat label="Overdue" value={peso(d.overdueAmt)} sub={`${d.overdue.length} loans`} tone={d.overdue.length ? 'rust' : undefined} />
-        <Stat label="Due in 7 days" value={peso(d.dueWeekAmt)} sub={`${d.dueSoon.length} payments`} tone="amber" />
-        <Stat label={`Interest · ${monthLabel(d.month)}`} value={peso(d.booked)} sub={`collected ${peso(d.collectedInterest)}`} tone="moss" />
-      </div>
-      <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-        <MiniStat label="Lent this month" value={peso(d.lent)} sub={`${d.lentCount} loans`} />
-        <MiniStat label="Collected this month" value={peso(d.collected)} />
-        <MiniStat label="Penalties collected" value={peso(d.penalties)} />
+        <Stat label="Money out now" value={peso(d.outstanding)} sub={plural(d.activeCount, 'unpaid loan')} />
+        <Stat label="Overdue" value={peso(d.overdueAmt)} sub={plural(d.overdue.length, 'loan')} tone={d.overdue.length ? 'rust' : undefined} />
+        <Stat label="Due in 7 days" value={peso(d.dueWeekAmt)} sub={plural(d.dueSoon.length, 'payment')} />
+        <Stat label={`Interest in ${monthLabel(d.month)}`} value={peso(d.booked)} sub={`${peso(d.collectedInterest)} collected`} />
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm">
+        <span className="text-ink-faint">This month</span>
+        <span><span className="text-ink-soft">Lent</span> <b className="font-semibold num">{peso(d.lent)}</b> <span className="text-ink-faint">· {plural(d.lentCount, 'loan')}</span></span>
+        <span><span className="text-ink-soft">Collected</span> <b className="font-semibold num">{peso(d.collected)}</b></span>
+        <span><span className="text-ink-soft">Penalties</span> <b className="font-semibold num">{peso(d.penalties)}</b></span>
+      </div>
+
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <h2 className="font-semibold">Due in the next 7 days</h2>
+            {d.dueSoon.length > 0 && <span className="text-sm font-semibold num">{peso(d.dueWeekAmt)}</span>}
           </div>
           {d.dueSoon.length ? (
             <ul>
-              {d.dueSoon.map(({ loan, inst, days }) => (
-                <li key={loan.id + inst.n} onClick={() => nav(`/admin/loans/${loan.id}`)} className="flex cursor-pointer items-center justify-between border-b border-line px-4 py-2.5 last:border-0 hover:bg-paper">
-                  <div>
-                    <div className="text-sm font-semibold">{loan.client?.full_name}</div>
-                    <div className="text-xs text-ink-faint">
-                      {days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : fmtDate(inst.due, { weekday: 'short', month: 'short', day: 'numeric' })}
-                      {loan.state.installments.length > 1 && ` · payment ${inst.n} of ${loan.state.installments.length}`}
+              {d.dueSoon.map(({ loan, inst, days }) => {
+                const total = loan.state.installments.length
+                return (
+                  <li key={loan.id + inst.n} onClick={() => nav(`/admin/loans/${loan.id}`)} className="flex h-16 cursor-pointer items-center gap-4 border-b border-line px-4 transition-colors last:border-0 hover:bg-paper">
+                    <DayCell iso={inst.due} days={days} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold">{loan.client?.full_name}</div>
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-faint">
+                        {days === 0 ? <span className="font-medium text-amber">Due today</span> : days === 1 ? 'Tomorrow' : `In ${days} days`}
+                        {total > 1 && <Ticks n={inst.n} total={total} />}
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-semibold num">{peso(inst.remaining)}</div>
-                    {days === 0 && <Badge status="due_today" />}
-                  </div>
-                </li>
-              ))}
+                    <div className="text-right font-semibold num">{peso(inst.remaining)}</div>
+                  </li>
+                )
+              })}
             </ul>
           ) : <Empty>Nothing due this week</Empty>}
         </Card>
 
         <Card>
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
             <h2 className="font-semibold">Overdue</h2>
-            <span className="text-xs text-ink-faint">oldest first</span>
+            <span className="text-xs text-ink-faint">Longest late first</span>
           </div>
           {d.overdue.length ? (
             <ul>
               {d.overdue.map((l) => (
-                <li key={l.id} onClick={() => nav(`/admin/loans/${l.id}`)} className="flex cursor-pointer items-center justify-between border-b border-line px-4 py-2.5 last:border-0 hover:bg-paper">
-                  <div>
-                    <div className="text-sm font-semibold">{l.client?.full_name}</div>
-                    <div className="text-xs text-ink-faint">Released {fmtDate(l.release_date)} · {l.state.daysOverdue} days late</div>
+                <li key={l.id} onClick={() => nav(`/admin/loans/${l.id}`)} className="flex h-16 cursor-pointer items-center justify-between gap-4 border-b border-line px-4 transition-colors last:border-0 hover:bg-paper">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{l.client?.full_name}</div>
+                    <div className="mt-0.5 text-xs text-ink-faint">{plural(l.state.daysOverdue, 'day')} late · released {fmtDate(l.release_date)}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-semibold text-rust num">{peso(l.state.balance)}</div>
-                  </div>
+                  <div className="text-right font-semibold text-rust num">{peso(l.state.balance)}</div>
                 </li>
               ))}
             </ul>
-          ) : <Empty>No overdue loans 🎉</Empty>}
+          ) : <Empty>No overdue loans</Empty>}
         </Card>
       </div>
 
@@ -141,12 +142,24 @@ export default function Dashboard() {
   )
 }
 
-function MiniStat({ label, value, sub }) {
+// Ledger date column: day number over the weekday.
+function DayCell({ iso, days }) {
+  const dt = new Date(iso + 'T00:00:00Z')
   return (
-    <div className="rounded-xl border border-line bg-card/60 px-2 py-3">
-      <div className="text-[11px] font-semibold text-ink-faint">{label}</div>
-      <div className="mt-0.5 text-[15px] font-bold num">{value}</div>
-      {sub && <div className="text-[11px] text-ink-faint">{sub}</div>}
+    <div className={cx('flex w-10 shrink-0 flex-col items-center rounded-lg py-1', days === 0 ? 'bg-amber-light text-amber' : 'text-ink-soft')}>
+      <span className="font-serif text-lg font-semibold leading-none num">{dt.getUTCDate()}</span>
+      <span className="mt-0.5 text-[11px] leading-none">{dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
     </div>
+  )
+}
+
+// Which payment this is: ●●○○ = payment 2 of 4.
+function Ticks({ n, total }) {
+  return (
+    <span className="flex items-center gap-1" title={`Payment ${n} of ${total}`} aria-label={`Payment ${n} of ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={cx('h-1.5 w-1.5 rounded-full', i < n ? 'bg-moss' : 'bg-line')} />
+      ))}
+    </span>
   )
 }

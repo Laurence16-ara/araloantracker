@@ -62,10 +62,11 @@ export function Badge({ status, children }) {
 }
 
 export function Stat({ label, value, sub, tone }) {
-  const t = { rust: 'text-rust', moss: 'text-moss', amber: 'text-amber' }[tone] || 'text-ink'
+  // Only red carries meaning (something needs action). Other numbers stay ink so the red one stands out.
+  const t = tone === 'rust' ? 'text-rust' : 'text-ink'
   return (
     <Card className="p-4">
-      <div className="text-[12px] font-semibold uppercase tracking-wider text-ink-faint">{label}</div>
+      <div className="text-[13px] font-medium text-ink-soft">{label}</div>
       <div className={cx('mt-1 font-serif text-2xl font-semibold num', t)}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-ink-soft">{sub}</div>}
     </Card>
