@@ -174,6 +174,7 @@ create table if not exists private.snapshots (
   taken_at timestamptz not null default now(),
   data jsonb not null
 );
+alter table private.snapshots enable row level security;
 revoke all on private.snapshots from public, anon, authenticated;
 
 create or replace function public.take_snapshot()
