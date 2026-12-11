@@ -4,12 +4,12 @@ import { fmtDate, peso, round2, todayPH, SCHEDULES } from './loanMath.js'
 
 // Records `amount` as paid today (method bank). The database marks the loan paid when it is covered.
 // Returns the new payment's id so it can be undone.
-export async function quickPay(loan, amount) {
+export async function quickPay(loan, amount, { paidOn, penalty = 0, method = 'bank', note = null } = {}) {
   const amt = round2(Number(amount))
-  if (!(amt > 0)) throw new Error('Nothing left to pay on this one.')
-  const today = todayPH()
+  const pen = round2(Number(penalty) || 0)
+  if (!(amt > 0) && !(pen > 0)) throw new Error('Enter the amount received.')
   const { data, error } = await supabase.from('payments')
-    .insert({ loan_id: loan.id, amount: amt, penalty: 0, paid_on: today, method: 'bank', note: null })
+    .insert({ loan_id: loan.id, amount: amt > 0 ? amt : 0, penalty: pen, paid_on: paidOn || todayPH(), method, note })
     .select('id').single()
   if (error) throw error
   return data?.id

@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronRight, MessageCircle, Plus, Undo2 } from 'lucide-react'
 import { useData } from '../../lib/data.jsx'
-import { peso, fmtDate, diffDays, monthKey, interestShare, COUNTS_AS_LENT } from '../../lib/loanMath.js'
+import { peso, fmtDate, diffDays, monthKey, interestShare, round2, COUNTS_AS_LENT } from '../../lib/loanMath.js'
 import { quickPay, undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
 import { Button, Card, Empty, notify } from '../../components/ui.jsx'
-import { NewLoanModal } from '../../components/admin.jsx'
+import { NewLoanModal, signMessage } from '../../components/admin.jsx'
 import { cx } from '../../lib/utils.js'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -49,15 +49,13 @@ export default function Dashboard() {
       newApps: loans.filter((l) => (l.status === 'for_release' && l.signed_via === 'application') || (l.status === 'awaiting_signature' && !l.sign_token)).length,
       toRelease: loans.filter((l) => l.status === 'for_release' && l.signed_via !== 'application').length,
       awaiting: loans.filter((l) => l.status === 'awaiting_signature' && l.sign_token).length,
+      // Loans not released yet, newest first: shown at the top so a just-created loan's link is right there.
+      pipeline: loans.filter((l) => ['awaiting_signature', 'for_release'].includes(l.status))
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')),
     }
   }, [loans, today])
 
   const pct = d.expectedToday ? Math.round((d.collectedToday / d.expectedToday) * 100) : 0
-  const needs = [
-    d.newApps > 0 && { dot: 'bg-rust', text: `${plural(d.newApps, 'new application')}` },
-    d.toRelease > 0 && { dot: 'bg-amber', text: `${d.toRelease} signed, ready to release` },
-    d.awaiting > 0 && { dot: 'bg-ink-faint', text: `${d.awaiting} waiting for signature` },
-  ].filter(Boolean)
 
   const lateInsts = d.late.map((l) => ({ loan: l, inst: l.state.installments.find((x) => x.status === 'overdue') }))
   const reminders = (rows) => rows.filter(({ inst }) => inst && inst.remaining > 0)
@@ -76,6 +74,14 @@ export default function Dashboard() {
         <div className="mb-6 h-1 overflow-hidden rounded bg-line"><div className="h-1 rounded bg-moss transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} /></div>
       )}
 
+      {d.pipeline.length > 0 && (
+        <div className="mb-6">
+          <Section title="Not released yet" count={d.pipeline.length} action={<Link to="/admin/applications" className="text-xs font-medium text-moss">Applications</Link>}>
+            {d.pipeline.map((l) => <PipelineRow key={l.id} loan={l} />)}
+          </Section>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <div className="space-y-6">
           <Section title="Due today" count={d.dueToday.length} action={<CopyAll rows={reminders(d.dueToday)} />}>
@@ -92,17 +98,6 @@ export default function Dashboard() {
         </div>
 
         <div className="space-y-6">
-          {needs.length > 0 && (
-            <Section title="Applications" count={d.newApps + d.toRelease + d.awaiting}>
-              <Link to="/admin/applications" className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-paper">
-                <ul className="flex flex-1 flex-col gap-1 text-sm">
-                  {needs.map((n) => <li key={n.text} className="flex items-center gap-2"><span className={cx('h-2 w-2 shrink-0 rounded-full', n.dot)} />{n.text}</li>)}
-                </ul>
-                <span className="flex items-center text-sm font-medium text-moss">Review<ChevronRight size={16} strokeWidth={1.8} /></span>
-              </Link>
-            </Section>
-          )}
-
           <Section title="Next 7 days" count={d.soon.length} action={d.soon.length ? <span className="num text-xs text-ink-faint">{peso(d.soon.reduce((s, x) => s + x.inst.remaining, 0))}</span> : null}>
             {d.soon.length
               ? d.soon.map(({ loan, inst, days }) => <PayRow key={loan.id + inst.n} loan={loan} inst={inst} amount={inst.remaining} compact
@@ -123,6 +118,34 @@ export default function Dashboard() {
 
       <NewLoanModal open={newLoan} onClose={() => setNewLoan(false)} />
     </>
+  )
+}
+
+// A loan waiting for the client's signature or for release, with the next thing to do.
+function PipelineRow({ loan }) {
+  const [copied, setCopied] = useState(false)
+  const c = loan.client
+  const isNew = (loan.status === 'for_release' && loan.signed_via === 'application') || (loan.status === 'awaiting_signature' && !loan.sign_token)
+  const waiting = loan.status === 'awaiting_signature' && loan.sign_token
+  const expired = waiting && loan.sign_expires_at && new Date(loan.sign_expires_at) < new Date()
+  const status = isNew ? ['New application', 'text-rust'] : waiting ? [expired ? 'Link expired' : 'Waiting for signature', expired ? 'text-rust' : 'text-ink-faint'] : ['Signed, ready to release', 'text-amber']
+  async function copy() {
+    await copyText(signMessage(loan, c))
+    setCopied(true); setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <div className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
+      <Link to={`/admin/loans/${loan.id}`} className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{c?.full_name}</div>
+        <div className={cx('mt-0.5 truncate text-xs', status[1])}>{status[0]}</div>
+      </Link>
+      <span className="text-[15px] font-semibold num">{peso(loan.principal)}</span>
+      {waiting && !expired ? (
+        <button onClick={copy} className="h-11 shrink-0 rounded-[10px] border border-line bg-card px-3 text-[13px] font-medium text-ink transition-colors hover:border-moss hover:text-moss">{copied ? 'Copied' : 'Copy link'}</button>
+      ) : (
+        <Link to={waiting ? `/admin/loans/${loan.id}` : '/admin/applications'} className="flex h-11 shrink-0 items-center rounded-[10px] bg-ink px-3 text-[13px] font-medium text-paper">{waiting ? 'New link' : isNew ? 'Review' : 'Release'}</Link>
+      )}
+    </div>
   )
 }
 
@@ -165,17 +188,32 @@ function Fig({ k, v, s }) {
 
 // One person who owes a payment. Paid records it in one tap, with Undo for a slip of the finger.
 export function PayRow({ loan, inst, amount, meta, late, compact }) {
-  const { reload } = useData()
+  const { reload, today } = useData()
   const [busy, setBusy] = useState(false)
   const [undoId, setUndoId] = useState(null)
   const [msg, setMsg] = useState(null)
+  const [open, setOpen] = useState(false)
+  const [f, setF] = useState({ amount: '', penalty: '', date: '' })
   const paid = !undoId && inst && inst.remaining <= 0 && !late
-  // paid rows show what was due, not ₱0
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(null), 2200) }
 
-  async function pay() {
+  // Paid opens a small form right under the row, filled with what's due: Save for a normal payment,
+  // or change the amount for a partial / late / bigger payment.
+  function start() {
+    setF({ amount: String(round2(amount)), penalty: '', date: today })
+    setOpen(true)
+  }
+  const amt = Number(f.amount) || 0
+  const balance = loan.state.balance
+  const after = round2(balance - amt)
+  const short = round2(amount - amt)
+  async function save() {
     setBusy(true)
-    try { setUndoId(await quickPay(loan, amount)); await reload() } catch (e) { notify(e.message, 'error') }
+    try {
+      setUndoId(await quickPay(loan, amt, { paidOn: f.date, penalty: f.penalty }))
+      setOpen(false)
+      await reload()
+    } catch (e) { notify(e.message, 'error') }
     setBusy(false)
   }
   async function undo() {
@@ -187,33 +225,68 @@ export function PayRow({ loan, inst, amount, meta, late, compact }) {
     await copyText(reminderText(loan, inst))
     flash('Copied')
   }
+  const num = (v) => v.replace(/[^\d.]/g, '')
 
   return (
-    <div className={cx('flex items-center gap-3 px-4', compact ? 'min-h-[60px] py-2' : 'min-h-[68px] py-3')}>
-      <Link to={`/admin/clients/${loan.client_id}`} className="flex min-w-0 flex-1 items-center gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{loan.client?.full_name}</div>
-          <div className={cx('mt-0.5 truncate text-xs', late ? 'text-rust' : 'text-ink-faint')}>{meta}</div>
+    <div>
+      <div className={cx('flex items-center gap-3 px-4', compact ? 'min-h-[60px] py-2' : 'min-h-[68px] py-3')}>
+        <Link to={`/admin/clients/${loan.client_id}`} className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{loan.client?.full_name}</div>
+            <div className={cx('mt-0.5 truncate text-xs', late ? 'text-rust' : 'text-ink-faint')}>{meta}</div>
+          </div>
+        </Link>
+        <Link to={`/admin/loans/${loan.id}`} className={cx('text-right text-[15px] font-semibold num', paid || undoId ? 'text-ink-faint' : late ? 'text-rust' : 'text-ink')}>{peso(amount)}</Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!paid && !undoId && !open && inst && (
+            <button onClick={remind} aria-label={`Copy a reminder for ${loan.client?.full_name}`} title="Copy reminder message"
+              className={cx('h-11 w-11 items-center justify-center rounded-[10px] border border-line bg-card text-ink-soft transition-colors hover:text-ink', compact ? 'hidden sm:flex' : 'flex')}>
+              {msg ? <Check size={16} strokeWidth={2} /> : <MessageCircle size={17} strokeWidth={1.6} />}
+            </button>
+          )}
+          {undoId ? (
+            <button onClick={undo} disabled={busy} className="flex h-11 items-center gap-1 rounded-[10px] border border-moss/20 bg-moss-light px-3 text-[13px] font-semibold text-moss transition-colors disabled:opacity-60">
+              <Undo2 size={14} strokeWidth={2} />Undo
+            </button>
+          ) : paid ? (
+            <span className="flex h-11 items-center gap-1 rounded-[10px] bg-moss-light px-3 text-[13px] font-semibold text-moss"><Check size={14} strokeWidth={2.2} />Paid</span>
+          ) : open ? (
+            <button onClick={() => setOpen(false)} className="h-11 rounded-[10px] border border-line bg-card px-3 text-[13px] font-medium text-ink-soft">Cancel</button>
+          ) : (
+            <button onClick={start} disabled={busy || !(amount > 0)} className="h-11 rounded-[10px] bg-moss px-4 text-[13px] font-medium text-white transition-colors hover:bg-moss-dark disabled:opacity-60">Paid</button>
+          )}
         </div>
-      </Link>
-      <Link to={`/admin/loans/${loan.id}`} className={cx('text-right text-[15px] font-semibold num', paid || undoId ? 'text-ink-faint' : late ? 'text-rust' : 'text-ink')}>{peso(amount)}</Link>
-      <div className="flex shrink-0 items-center gap-1.5">
-        {!paid && !undoId && inst && (
-          <button onClick={remind} aria-label={`Copy a reminder for ${loan.client?.full_name}`} title="Copy reminder message"
-            className={cx('h-11 w-11 items-center justify-center rounded-[10px] border border-line bg-card text-ink-soft transition-colors hover:text-ink', compact ? 'hidden sm:flex' : 'flex')}>
-            {msg ? <Check size={16} strokeWidth={2} /> : <MessageCircle size={17} strokeWidth={1.6} />}
-          </button>
-        )}
-        {undoId ? (
-          <button onClick={undo} disabled={busy} className="flex h-11 items-center gap-1 rounded-[10px] border border-moss/20 bg-moss-light px-3 text-[13px] font-semibold text-moss transition-colors disabled:opacity-60">
-            <Undo2 size={14} strokeWidth={2} />Undo
-          </button>
-        ) : paid ? (
-          <span className="flex h-11 items-center gap-1 rounded-[10px] bg-moss-light px-3 text-[13px] font-semibold text-moss"><Check size={14} strokeWidth={2.2} />Paid</span>
-        ) : (
-          <button onClick={pay} disabled={busy || !(amount > 0)} className="h-11 rounded-[10px] bg-moss px-4 text-[13px] font-medium text-white transition-colors hover:bg-moss-dark disabled:opacity-60">Paid</button>
-        )}
       </div>
+
+      {open && (
+        <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3 border-t border-dashed border-line bg-paper px-4 pb-4 pt-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="col-span-2 block">
+              <span className="mb-1 block text-xs font-medium text-ink-soft">Amount received</span>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-ink-faint">₱</span>
+                <input autoFocus inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} onFocus={(e) => e.target.select()}
+                  className="input h-12 pl-7 !text-lg font-semibold num" />
+              </div>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-ink-soft">Date paid</span>
+              <input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} className="input h-11" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-ink-soft">Late fee collected</span>
+              <input inputMode="decimal" placeholder="₱0" value={f.penalty} onChange={(e) => setF({ ...f, penalty: num(e.target.value) })} className="input h-11 num" />
+            </label>
+          </div>
+          {amt > 0 && (
+            <p className={cx('text-xs', short > 0 ? 'text-amber' : 'text-ink-soft')}>
+              {short > 0 ? `Short by ${peso(short)}; that stays due on this payment. ` : amt > amount ? `${peso(round2(amt - amount))} more than due goes to the next payment. ` : ''}
+              {after > 0 ? `Balance after: ${peso(after)}` : 'This pays off the loan.'}
+            </p>
+          )}
+          <Button type="submit" className="!h-12 w-full" loading={busy} disabled={!(amt > 0) && !(Number(f.penalty) > 0)}>Save payment</Button>
+        </form>
+      )}
     </div>
   )
 }

@@ -68,11 +68,15 @@ export function signLink(token) {
   return `${window.location.origin}/sign/${token}`
 }
 
+export function signMessage(loan, client) {
+  const total = round2(Number(loan.principal) + Number(loan.interest))
+  return `Hi ${client.full_name.split(' ')[0]}! Here's your loan contract for ${peso(loan.principal)} (total to pay ${peso(total)}). Please open this link and sign: ${signLink(loan.sign_token)}\n\nThe link works for 48 hours. Thank you!`
+}
+
 export function SignLinkBox({ loan, client }) {
   const [copied, setCopied] = useState(null)
   const link = signLink(loan.sign_token)
-  const total = round2(Number(loan.principal) + Number(loan.interest))
-  const msg = `Hi ${client.full_name.split(' ')[0]}! Here's your loan contract for ${peso(loan.principal)} (total to pay ${peso(total)}). Please open this link and sign: ${link}\n\nThe link works for 48 hours. Thank you!`
+  const msg = signMessage(loan, client)
   const copy = async (text, which) => {
     try {
       await navigator.clipboard.writeText(text)
