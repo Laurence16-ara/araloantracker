@@ -270,12 +270,12 @@ export function PayRow({ loan, inst, amount, meta, late, compact }) {
               </div>
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-soft">Date paid</span>
-              <input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} className="input h-11" />
-            </label>
-            <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-soft">Late fee collected</span>
               <input inputMode="decimal" placeholder="₱0" value={f.penalty} onChange={(e) => setF({ ...f, penalty: num(e.target.value) })} className="input h-11 num" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-ink-soft">Date paid</span>
+              <input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} className="input h-11" />
             </label>
           </div>
           {amt > 0 && (
