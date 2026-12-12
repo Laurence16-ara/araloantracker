@@ -152,7 +152,10 @@ export function NewLoanModal({ open, onClose, clientId }) {
     if (f.sign === 'link' && mode === 'new' && (!nc.phone.trim() || nc.address.trim().length < 8)) return setErr('Add the client phone and complete address before preparing a contract.')
     const phone = client?.phone || normalizePhone(fix.phone) || ''
     const address = client?.address || fix.address.trim()
-    if (f.sign === 'link' && mode === 'existing' && (!phone || address.length < 8)) return setErr('Type the client\'s mobile number and complete address above. They are needed for the contract.')
+    if (f.sign === 'link' && mode === 'existing') {
+      if (!phone) return setErr('Type a valid mobile number (e.g. 09171234567). It is needed for the contract.')
+      if (address.length < 3) return setErr('Type the client\'s address. It is needed for the contract.')
+    }
     if (!f.release_date) return setErr('Enter the release date.')
     setBusy(true)
     try {
