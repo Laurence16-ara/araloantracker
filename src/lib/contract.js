@@ -70,8 +70,18 @@ export function contractValues({ loan, client, settings, agreementDate }) {
     interest: peso(loan.interest),
     interest_rate: `${Number(loan.interest_rate)}% per month`,
     penalty_rate: `${rate}%`,
-    penalty_example: `if a ${peso(each)} installment is overdue, the penalty is ${peso(round2((each * rate) / 100))} per day on its unpaid balance`,
+    penalty_example: penaltyExample(loan.schedule, total, each, rate),
   }
+}
+
+// The late-fee example in the contract. On the apply page the schedule isn't chosen yet, so the
+// example must not assume one payment of the whole total: show the fee for each possible schedule.
+function penaltyExample(schedule, total, each, rate) {
+  const fee = (amt) => peso(round2((amt * rate) / 100))
+  if (schedule) return `if a ${peso(each)} installment is overdue, the penalty is ${fee(each)} per day on its unpaid balance`
+  const weekly = round2(total / 4)
+  const half = round2(total / 2)
+  return `the penalty is ${fee(1000)} per day for every ${peso(1000)} left unpaid: ${fee(weekly)} per day on a ${peso(weekly)} weekly installment, ${fee(half)} per day on a ${peso(half)} installment every 15 days, or ${fee(total)} per day if the full ${peso(total)} is one monthly payment`
 }
 
 export function fillTemplate(template, values) {
