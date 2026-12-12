@@ -64,7 +64,7 @@ export default function Sign() {
         <Card className="p-6 text-center sm:p-10">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-moss-light text-2xl text-moss">✓</div>
           <h1 className="font-serif text-2xl font-semibold">Contract signed</h1>
-          <p className="mt-2 text-ink-soft">Thank you, {req.borrower_name.split(' ')[0]}! Your loan will be released shortly.</p>
+          <p className="mt-2 text-ink-soft">Thank you, {(req.borrower_name || '').split(' ')[0]}! Your loan will be released shortly.</p>
         </Card>
       </PublicShell>
     )
@@ -74,7 +74,7 @@ export default function Sign() {
   return (
     <PublicShell lender={req.lender_name}>
       <h1 className="font-serif text-[28px] font-semibold leading-tight">Sign your loan contract</h1>
-      <p className="mt-1 text-sm text-ink-soft">Hi {req.borrower_name.split(' ')[0]}, please check the details and sign below.</p>
+      <p className="mt-1 text-sm text-ink-soft">Hi {(req.borrower_name || '').split(' ')[0]}, please check the details and sign below.</p>
 
       <Card className="my-4 p-4">
         <div className="grid grid-cols-3 gap-2 text-center">
