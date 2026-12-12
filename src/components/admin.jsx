@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useData } from '../lib/data.jsx'
 import { SCHEDULES, peso, fmtDate, interestFor, round2, schedulePlan, todayPH } from '../lib/loanMath.js'
-import { compressImage, normalizePhone, randomToken, cx } from '../lib/utils.js'
+import { compressImage, normalizePhone, validPhone, randomToken, cx } from '../lib/utils.js'
 import { buildContractText } from '../lib/contract.js'
 import { Badge, Button, ErrorNote, Field, Modal, Segmented, Empty } from './ui.jsx'
 
@@ -129,7 +129,7 @@ export function NewLoanModal({ open, onClose, clientId }) {
   }, [open, clientId])
 
   const principal = Number(f.principal) || 0
-  const interest = interestEdited ? Number(f.interest) || 0 : interestFor(principal, f.interest_rate)
+  const interest = interestEdited ? Number(f.interest) || 0 : interestFor(principal, Number(f.interest_rate) || 0)
   const total = round2(principal + interest)
   const plan = schedulePlan({ principal, interest, schedule: f.schedule, release_date: f.release_date })
   const client = clients.find((c) => c.id === pick)
@@ -149,12 +149,15 @@ export function NewLoanModal({ open, onClose, clientId }) {
     if (principal <= 0) return setErr('Enter the loan amount.')
     if (mode === 'existing' && !pick) return setErr('Choose a client.')
     if (mode === 'new' && !nc.full_name.trim()) return setErr('Enter the client name.')
-    if (f.sign === 'link' && mode === 'new' && (!nc.phone.trim() || nc.address.trim().length < 8)) return setErr('Add the client phone and complete address before preparing a contract.')
+    if (f.sign === 'link' && mode === 'new') {
+      if (!validPhone(nc.phone)) return setErr('Type a valid mobile number (e.g. 09171234567). It is needed for the contract.')
+      if (!nc.address.trim()) return setErr('Type the client\'s address. It is needed for the contract.')
+    }
     const phone = client?.phone || normalizePhone(fix.phone) || ''
     const address = client?.address || fix.address.trim()
     if (f.sign === 'link' && mode === 'existing') {
-      if (!phone) return setErr('Type a valid mobile number (e.g. 09171234567). It is needed for the contract.')
-      if (address.length < 3) return setErr('Type the client\'s address. It is needed for the contract.')
+      if (!validPhone(phone)) return setErr('Type a valid mobile number (e.g. 09171234567). It is needed for the contract.')
+      if (!address) return setErr('Type the client\'s address. It is needed for the contract.')
     }
     if (!f.release_date) return setErr('Enter the release date.')
     setBusy(true)
@@ -267,13 +270,13 @@ export function NewLoanModal({ open, onClose, clientId }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Loan amount" hint={f.fromLast ? `Same as last loan (#${f.fromLast}); change if needed` : undefined}>
-              <input className="input text-lg font-semibold num" inputMode="numeric" value={f.principal} onChange={(e) => setF({ ...f, principal: e.target.value.replace(/[^\d.]/g, '') })} placeholder="₱" />
+              <input className="input text-lg font-semibold num" inputMode="numeric" value={f.principal ?? ''} onChange={(e) => setF({ ...f, principal: e.target.value.replace(/[^\d.]/g, '') })} placeholder="₱" />
             </Field>
             <Field label="Release date">
               <input className="input" type="date" value={f.release_date || ''} onChange={(e) => setF({ ...f, release_date: e.target.value })} />
             </Field>
             <Field label="Interest rate (%)" hint="Default 20%. Change for special clients.">
-              <input className="input num" inputMode="decimal" value={f.interest_rate} onChange={(e) => { setInterestEdited(false); setF({ ...f, interest_rate: e.target.value }) }} />
+              <input className="input num" inputMode="decimal" value={f.interest_rate ?? ''} onChange={(e) => { setInterestEdited(false); setF({ ...f, interest_rate: e.target.value }) }} />
             </Field>
             <Field label="Interest amount">
               <input className="input num" inputMode="decimal" value={interestEdited ? f.interest : interest} onChange={(e) => { setInterestEdited(true); setF({ ...f, interest: e.target.value }) }} />

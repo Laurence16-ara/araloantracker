@@ -98,7 +98,7 @@ export default function Apply() {
     if (s === 1) {
       if (f.full_name.trim().split(/\s+/).length < 2) e.full_name = 'Please enter your full name (first and last name).'
       if (!validPhone(f.phone)) e.phone = 'Enter an 11-digit mobile number, e.g. 09171234567.'
-      if (f.address.trim().length < 8) e.address = 'Please enter your complete address.'
+      if (!f.address.trim()) e.address = 'Please enter your address.'
     }
     if (s === 2 && !idFile) e.id = 'Please upload a photo of your valid ID.'
     if (s === 3 && !selfieFile) e.selfie = 'Please upload a selfie holding your ID.'
