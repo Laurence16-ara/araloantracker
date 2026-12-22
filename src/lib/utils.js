@@ -39,4 +39,23 @@ export function normalizePhone(p) {
 }
 export const validPhone = (p) => /^09\d{9}$/.test(normalizePhone(p))
 
+// A signature as an image address, or '' if it is anything else. Signatures come from the public pages,
+// so they are never put into a page as they are.
+export const safeSignature = (s) => (/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(s || '') ? s : '')
+
+const nameKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Other clients who look like the same person: same mobile number, or same name (or other name).
+// Returns [{ client, by: 'mobile number' | 'name' }], blocked clients first.
+export function knownClients(person, clients) {
+  if (!person) return []
+  const phone = normalizePhone(person.phone)
+  const name = nameKey(person.full_name)
+  return clients.filter((c) => c.id !== person.id).map((client) => {
+    if (validPhone(phone) && normalizePhone(client.phone) === phone) return { client, by: 'mobile number' }
+    if (name && [client.full_name, ...(client.aliases || '').split(',')].some((n) => nameKey(n) === name)) return { client, by: 'name' }
+    return null
+  }).filter(Boolean).sort((a, b) => (b.client.status === 'blocked') - (a.client.status === 'blocked'))
+}
+
 export const cx = (...a) => a.filter(Boolean).join(' ')

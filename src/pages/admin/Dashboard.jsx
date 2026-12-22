@@ -3,11 +3,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronRight, MessageCircle, Plus, Undo2 } from 'lucide-react'
 import { useData } from '../../lib/data.jsx'
-import { peso, fmtDate, diffDays, monthKey, interestShare, round2, COUNTS_AS_LENT } from '../../lib/loanMath.js'
-import { quickPay, undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
+import { peso, fmtDate, diffDays, monthKey, interestShare, COUNTS_AS_LENT } from '../../lib/loanMath.js'
+import { undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
 import { Button, Card, Empty, notify } from '../../components/ui.jsx'
+import PayForm from '../../components/PayForm.jsx'
 import { NewLoanModal, signMessage } from '../../components/admin.jsx'
-import { cx } from '../../lib/utils.js'
+import { cx, knownClients } from '../../lib/utils.js'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -123,12 +124,14 @@ export default function Dashboard() {
 
 // A loan waiting for the client's signature or for release, with the next thing to do.
 function PipelineRow({ loan }) {
+  const { clients } = useData()
   const [copied, setCopied] = useState(false)
   const c = loan.client
   const isNew = (loan.status === 'for_release' && loan.signed_via === 'application') || (loan.status === 'awaiting_signature' && !loan.sign_token)
   const waiting = loan.status === 'awaiting_signature' && loan.sign_token
   const expired = waiting && loan.sign_expires_at && new Date(loan.sign_expires_at) < new Date()
-  const status = isNew ? ['New application', 'text-rust'] : waiting ? [expired ? 'Link expired' : 'Waiting for signature', expired ? 'text-rust' : 'text-ink-faint'] : ['Signed, ready to release', 'text-amber']
+  const known = isNew ? knownClients(c, clients) : []
+  const status = isNew ? [known.some((k) => k.client.status === 'blocked') ? 'Matches a blocked client' : known.length ? 'May be an existing client' : 'New application', 'text-rust'] : waiting ? [expired ? 'Link expired' : 'Waiting for signature', expired ? 'text-rust' : 'text-ink-faint'] : ['Signed, ready to release', 'text-amber']
   async function copy() {
     await copyText(signMessage(loan, c))
     setCopied(true); setTimeout(() => setCopied(false), 2000)
@@ -188,34 +191,14 @@ function Fig({ k, v, s }) {
 
 // One person who owes a payment. Paid records it in one tap, with Undo for a slip of the finger.
 export function PayRow({ loan, inst, amount, meta, late, compact }) {
-  const { reload, today } = useData()
+  const { reload } = useData()
   const [busy, setBusy] = useState(false)
   const [undoId, setUndoId] = useState(null)
   const [msg, setMsg] = useState(null)
   const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ amount: '', penalty: '', date: '' })
   const paid = !undoId && inst && inst.remaining <= 0 && !late
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(null), 2200) }
 
-  // Paid opens a small form right under the row, filled with what's due: Save for a normal payment,
-  // or change the amount for a partial / late / bigger payment.
-  function start() {
-    setF({ amount: String(round2(amount)), penalty: '', date: today })
-    setOpen(true)
-  }
-  const amt = Number(f.amount) || 0
-  const balance = loan.state.balance
-  const after = round2(balance - amt)
-  const short = round2(amount - amt)
-  async function save() {
-    setBusy(true)
-    try {
-      setUndoId(await quickPay(loan, amt, { paidOn: f.date, penalty: f.penalty }))
-      setOpen(false)
-      await reload()
-    } catch (e) { notify(e.message, 'error') }
-    setBusy(false)
-  }
   async function undo() {
     setBusy(true)
     try { await undoQuickPay(loan, undoId); setUndoId(null); await reload() } catch (e) { notify(e.message, 'error') }
@@ -225,7 +208,6 @@ export function PayRow({ loan, inst, amount, meta, late, compact }) {
     await copyText(reminderText(loan, inst))
     flash('Copied')
   }
-  const num = (v) => v.replace(/[^\d.]/g, '')
 
   return (
     <div>
@@ -253,39 +235,14 @@ export function PayRow({ loan, inst, amount, meta, late, compact }) {
           ) : open ? (
             <button onClick={() => setOpen(false)} className="h-11 rounded-[10px] border border-line bg-card px-3 text-[13px] font-medium text-ink-soft">Cancel</button>
           ) : (
-            <button onClick={start} disabled={busy || !(amount > 0)} className="h-11 rounded-[10px] bg-moss px-4 text-[13px] font-medium text-white transition-colors hover:bg-moss-dark disabled:opacity-60">Paid</button>
+            <button onClick={() => setOpen(true)} disabled={busy || !(amount > 0)} className="h-11 rounded-[10px] bg-moss px-4 text-[13px] font-medium text-white transition-colors hover:bg-moss-dark disabled:opacity-60">Paid</button>
           )}
         </div>
       </div>
 
       {open && (
-        <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3 border-t border-dashed border-line bg-paper px-4 pb-4 pt-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="col-span-2 block">
-              <span className="mb-1 block text-xs font-medium text-ink-soft">Amount received</span>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-ink-faint">₱</span>
-                <input autoFocus inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} onFocus={(e) => e.target.select()}
-                  className="input h-12 pl-7 !text-lg font-semibold num" />
-              </div>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-soft">Late fee collected</span>
-              <input inputMode="decimal" placeholder="₱0" value={f.penalty} onChange={(e) => setF({ ...f, penalty: num(e.target.value) })} className="input h-11 num" />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-soft">Date paid</span>
-              <input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} className="input h-11" />
-            </label>
-          </div>
-          {amt > 0 && (
-            <p className={cx('text-xs', short > 0 ? 'text-amber' : 'text-ink-soft')}>
-              {short > 0 ? `Short by ${peso(short)}; that stays due on this payment. ` : amt > amount ? `${peso(round2(amt - amount))} more than due goes to the next payment. ` : ''}
-              {after > 0 ? `Balance after: ${peso(after)}` : 'This pays off the loan.'}
-            </p>
-          )}
-          <Button type="submit" className="!h-12 w-full" loading={busy} disabled={!(amt > 0) && !(Number(f.penalty) > 0)}>Save payment</Button>
-        </form>
+        <PayForm loan={loan} amount={amount} className="border-t border-dashed border-line bg-paper px-4 pb-4 pt-3"
+          onSaved={({ id }) => { setUndoId(id); setOpen(false) }} />
       )}
     </div>
   )

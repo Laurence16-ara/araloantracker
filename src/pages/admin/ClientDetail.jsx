@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase.js'
 import { useData } from '../../lib/data.jsx'
-import { Check, ChevronLeft, Copy, MessageCircle, Pencil, RefreshCw, Undo2 } from 'lucide-react'
+import { Check, ChevronLeft, Copy, MessageCircle, Pencil, RefreshCw, Undo2, X } from 'lucide-react'
 import { peso, fmtDate, diffDays, loanSummaryText } from '../../lib/loanMath.js'
-import { quickPay, undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
+import { undoQuickPay, reminderText, scheduleName, copyText } from '../../lib/quickpay.js'
 import { payoutLabel } from '../../lib/payout.js'
 import { cx } from '../../lib/utils.js'
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Modal, notify } from '../../components/ui.jsx'
+import PayForm from '../../components/PayForm.jsx'
 import { ClientModal, NewLoanModal, KycPhotos, CopyKycSummaryButton } from '../../components/admin.jsx'
 
 export default function ClientDetail() {
@@ -20,6 +21,7 @@ export default function ClientDetail() {
   const [merge, setMerge] = useState(false)
   const [busy, setBusy] = useState(false)
   const [undo, setUndo] = useState(null)
+  const [payFor, setPayFor] = useState(null) // id of the loan being paid; null when the form is closed
   const [flash, setFlash] = useState(null)
 
   const loans = useMemo(() => (loansByClient[id] || []).slice().sort((a, b) => (b.release_date || '9').localeCompare(a.release_date || '9')), [loansByClient, id])
@@ -33,7 +35,10 @@ export default function ClientDetail() {
   const onTime = tracked.filter((l) => l.state.installments.every((i) => i.status === 'paid')).length
   const referrer = c.referred_by && clientsById[c.referred_by]
   const referrals = clients.filter((x) => x.referred_by === c.id)
-  const current = active[0]
+  const newest = active[0]
+  // Paid and Remind go to the loan that needs it most: the latest one overdue, else the one due soonest.
+  const nextDue = (l) => l.state.installments.find((i) => i.remaining > 0)?.due || '9'
+  const current = active.slice().sort((a, b) => b.state.daysOverdue - a.state.daysOverdue || nextDue(a).localeCompare(nextDue(b)))[0]
   const next = current?.state.installments.find((i) => i.remaining > 0)
   const firstDate = real.map((l) => l.release_date).filter(Boolean).sort()[0]
   const blocked = c.status === 'blocked'
@@ -51,12 +56,8 @@ export default function ClientDetail() {
     await reload()
     nav('/admin/clients')
   }
-  async function pay() {
-    const amount = current.state.isOverdue ? current.state.overdueAmount : next.remaining
-    setBusy(true)
-    try { const pid = await quickPay(current, amount); setUndo({ pid, loanId: current.id, amount }); await reload() } catch (e) { notify(e.message, 'error') }
-    setBusy(false)
-  }
+  const dueNow = (l) => (l.state.isOverdue ? l.state.overdueAmount : l.state.installments.find((i) => i.remaining > 0)?.remaining || 0)
+  const paying = payFor && active.find((l) => l.id === payFor)
   async function undoPay() {
     setBusy(true)
     try { await undoQuickPay(loans.find((l) => l.id === undo.loanId), undo.pid); setUndo(null); await reload() } catch (e) { notify(e.message, 'error') }
@@ -95,16 +96,30 @@ export default function ClientDetail() {
             {undo ? (
               <Action onClick={undoPay} disabled={busy} primary icon={<Undo2 size={20} strokeWidth={1.8} />} label="Undo" />
             ) : (
-              <Action onClick={pay} disabled={busy || !current || !next} primary icon={<Check size={20} strokeWidth={1.8} />} label="Paid" />
+              <Action onClick={() => setPayFor(payFor ? null : current.id)} disabled={busy || !current || !next} primary icon={paying ? <X size={20} strokeWidth={1.8} /> : <Check size={20} strokeWidth={1.8} />} label={paying ? 'Cancel' : 'Paid'} />
             )}
             <Action onClick={remind} disabled={!current || !next} icon={<MessageCircle size={20} strokeWidth={1.6} />} label={flash ? 'Copied' : 'Remind'} />
             <Action onClick={() => setNewLoan(true)} disabled={blocked} icon={<RefreshCw size={20} strokeWidth={1.6} />} label="Reloan" />
-            {current ? (
-              <CopyKycSummaryButton client={c} summary={loanSummaryText(current, settings?.penalty_rate ?? 3)}
+            {newest ? (
+              <CopyKycSummaryButton client={c} summary={loanSummaryText(newest, settings?.penalty_rate ?? 3)}
                 render={({ onClick, busy: b, msg }) => <Action onClick={onClick} disabled={b} icon={<Copy size={20} strokeWidth={1.6} />} label={msg || 'Summary'} />} />
             ) : <Action disabled icon={<Copy size={20} strokeWidth={1.6} />} label="Summary" />}
           </div>
-          {undo && <p className="-mt-2 text-center text-xs text-ink-faint">{peso(undo.amount)} recorded as paid today</p>}
+          {undo && <p className="-mt-2 text-center text-xs text-ink-faint">{peso(undo.amount)} recorded on loan #{undo.loanNo}</p>}
+          {paying && (
+            <Card className="space-y-3 p-4">
+              {active.length > 1 ? (
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-ink-soft">Payment for</span>
+                  <select className="input h-11" value={paying.id} onChange={(e) => setPayFor(e.target.value)}>
+                    {active.map((l) => <option key={l.id} value={l.id}>{`Loan #${l.loan_no} · ${peso(l.state.balance)} left${l.state.isOverdue ? ' · late' : ''}`}</option>)}
+                  </select>
+                </label>
+              ) : <div className="text-[13px] text-ink-soft">Payment for loan #{paying.loan_no}</div>}
+              <PayForm key={paying.id} loan={paying} amount={dueNow(paying)}
+                onSaved={({ id: pid, amount }) => { setUndo({ pid, loanId: paying.id, loanNo: paying.loan_no, amount }); setPayFor(null) }} />
+            </Card>
+          )}
 
           {active.map((l) => <CurrentLoan key={l.id} loan={l} />)}
 

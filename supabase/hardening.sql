@@ -325,3 +325,19 @@ grant execute on function public.submit_application(jsonb) to service_role;
 -- ---------------------------------------------------------------------
 create index if not exists payments_paid_on_idx on public.payments (paid_on);
 create index if not exists loans_status_idx on public.loans (status);
+
+-- ---------------------------------------------------------------------
+-- 9. A client's signature must be a real PNG data address and nothing else. The public forms send it,
+--    so without this someone could store page code in its place.
+--    NOT VALID: rows already there are not checked when this is added.
+-- ---------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  foreach t in array array['loans', 'clients'] loop
+    if not exists (select 1 from pg_constraint where conname = t || '_signature_png') then
+      execute format('alter table public.%I add constraint %I check (signature is null or signature ~ %L) not valid',
+        t, t || '_signature_png', '^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$');
+    end if;
+  end loop;
+end $$;

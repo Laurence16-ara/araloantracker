@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { cx } from '../lib/utils.js'
 
-export function Button({ variant = 'primary', size = 'md', className, loading, children, ...p }) {
+export function Button({ variant = 'primary', size = 'md', className, loading, disabled, children, ...p }) {
   const v = {
     primary: 'bg-moss text-white hover:bg-moss-dark',
     secondary: 'bg-card text-ink border border-line hover:bg-paper',
@@ -12,8 +12,8 @@ export function Button({ variant = 'primary', size = 'md', className, loading, c
   return (
     <button
       className={cx('inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moss/30 disabled:opacity-50 disabled:pointer-events-none', v, s, className)}
-      disabled={loading || p.disabled}
       {...p}
+      disabled={loading || disabled}
     >
       {loading && <Spinner className="h-4 w-4" />}
       {children}

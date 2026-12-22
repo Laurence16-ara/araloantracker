@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase.js'
 import { useData } from '../../lib/data.jsx'
 import { peso, fmtDate, SCHEDULES, round2, todayPH, schedulePlan, loanSummaryText } from '../../lib/loanMath.js'
 import { payoutLabel } from '../../lib/payout.js'
-import { randomToken } from '../../lib/utils.js'
+import { cx, knownClients, randomToken } from '../../lib/utils.js'
 import { buildContractText } from '../../lib/contract.js'
 import { Badge, Button, Card, Empty, ErrorNote, Field, Modal, PageHeader, Segmented } from '../../components/ui.jsx'
 import { CopyKycSummaryButton, KycPhotos, SignLinkBox } from '../../components/admin.jsx'
@@ -30,9 +30,11 @@ export default function Applications() {
 }
 
 function ReleaseCard({ loan }) {
-  const { reload, loansByClient, settings } = useData()
+  const { reload, clients, loansByClient, settings } = useData()
   const c = loan.client
   const isNew = c?.status === 'pending'
+  const known = isNew ? knownClients(c, clients) : []
+  const blocked = c?.status === 'blocked' || known.some((k) => k.client.status === 'blocked')
   const [releaseDate, setReleaseDate] = useState(loan.release_date || todayPH())
   const [schedule, setSchedule] = useState(loan.schedule || 'semi_monthly')
   // Signed on the apply form: Ara still picks the schedule and release date here. Signed from a link: terms are locked.
@@ -46,6 +48,7 @@ function ReleaseCard({ loan }) {
   const total = round2(Number(loan.principal) + Number(loan.interest))
 
   async function release() {
+    if (blocked && !confirm(c.status === 'blocked' ? `${c.full_name} is blocked. Release this loan anyway?` : `${c.full_name} matches a blocked client. Release this loan anyway?`)) return
     setBusy('release'); setErr(null)
     const { error } = await supabase.rpc('release_loan', { p_loan_id: loan.id, p_release_date: releaseDate, p_schedule: schedule })
     setBusy(null)
@@ -67,7 +70,7 @@ function ReleaseCard({ loan }) {
         <div>
           <div className="flex items-center gap-2">
             <Link to={`/admin/clients/${c.id}`} className="text-lg font-semibold hover:underline">{c.full_name}</Link>
-            {isNew ? <Badge status="pending">New client</Badge> : <Badge status="approved">Returning</Badge>}
+            {isNew ? <Badge status="pending">{known.length ? 'New application' : 'New client'}</Badge> : <Badge status="approved">Returning</Badge>}
           </div>
           <div className="text-xs text-ink-faint">#{loan.loan_no} · {loan.source === 'online' ? 'Applied online' : 'Reloan'} · signed {loan.signed_at ? fmtDate(loan.signed_at.slice(0, 10)) : '—'}</div>
         </div>
@@ -76,6 +79,9 @@ function ReleaseCard({ loan }) {
           <div className="text-xs text-ink-soft">total {peso(total)}</div>
         </div>
       </div>
+
+      {c.status === 'blocked' && <div className="mt-3"><ErrorNote>This client is blocked.</ErrorNote></div>}
+      {known.length > 0 && <KnownClients known={known} loansByClient={loansByClient} />}
 
       {isNew && (
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,280px)_1fr]">
@@ -130,6 +136,29 @@ function ReleaseCard({ loan }) {
         <SignedContract loan={loan} client={c} settings={settings} />
       </Modal>
     </Card>
+  )
+}
+
+// The applicant looks like someone already in the records: say who, why, and whether they are blocked or still owe.
+function KnownClients({ known, loansByClient }) {
+  const blocked = known.some((k) => k.client.status === 'blocked')
+  return (
+    <div className={cx('mt-3 rounded-lg px-3 py-2 text-sm', blocked ? 'border border-rust/30 bg-rust-light text-rust' : 'bg-amber-light text-amber')}>
+      <b>{blocked ? 'Matches a blocked client' : 'May already be a client'}</b>
+      <ul className="mt-1 space-y-1">
+        {known.map(({ client, by }) => {
+          const ls = loansByClient[client.id] || []
+          const unpaid = ls.filter((l) => l.status === 'active')
+          const status = [
+            client.status === 'blocked' && 'blocked',
+            client.status === 'rejected' && 'rejected before',
+            client.status === 'pending' && 'also a new application',
+            unpaid.length > 0 && `still owes ${peso(unpaid.reduce((s, l) => s + l.state.balance, 0))}${unpaid.some((l) => l.state.isOverdue) ? ', late' : ''}`,
+          ].filter(Boolean).join(' · ')
+          return <li key={client.id}>Same {by} as <Link to={`/admin/clients/${client.id}`} className="font-semibold underline">{client.full_name}</Link>{status && ` · ${status}`}</li>
+        })}
+      </ul>
+    </div>
   )
 }
 
